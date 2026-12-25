@@ -93,9 +93,15 @@ importers:
 
   apps/web:
     dependencies:
+      '@creative/ai-gateway':
+        specifier: workspace:*
+        version: link:../../packages/ai-gateway
       '@creative/ai-orchestrator':
         specifier: workspace:*
         version: link:../../packages/ai-orchestrator
+      '@creative/billing-core':
+        specifier: workspace:*
+        version: link:../../packages/billing-core
       '@creative/card-engine':
         specifier: workspace:*
         version: link:../../packages/card-engine
@@ -105,9 +111,15 @@ importers:
       '@creative/design-system':
         specifier: workspace:*
         version: link:../../packages/design-system
+      '@creative/import-engine':
+        specifier: workspace:*
+        version: link:../../packages/import-engine
       '@creative/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
+      '@creative/security':
+        specifier: workspace:*
+        version: link:../../packages/security
       '@supabase/ssr':
         specifier: 0.6.1
         version: 0.6.1(@supabase/supabase-js@2.49.8)
@@ -126,6 +138,9 @@ importers:
       react-dom:
         specifier: 19.1.0
         version: 19.1.0(react@19.1.0)
+      zod:
+        specifier: 3.24.4
+        version: 3.24.4
     devDependencies:
       '@types/node':
         specifier: 22.15.29

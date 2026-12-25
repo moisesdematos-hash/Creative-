@@ -55,7 +55,7 @@ export default function PublicDeckPage() {
   useEffect(() => {
     const slug = params?.slug;
     if (!slug) return;
-    const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "";
     fetch(`${apiBase}/api/v1/public/${encodeURIComponent(slug)}`)
       .then(async (res) => {
         if (!res.ok) {

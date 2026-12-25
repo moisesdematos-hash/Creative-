@@ -101,7 +101,7 @@ export default function HomePage() {
     setNotice(null);
     try {
       const apiBase =
-        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+        process.env.NEXT_PUBLIC_API_URL ?? "";
       const res = await fetch(`${apiBase}/api/v1/import/url-to-ebook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -146,7 +146,7 @@ export default function HomePage() {
       }
       const dataBase64 = btoa(binary);
       const apiBase =
-        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+        process.env.NEXT_PUBLIC_API_URL ?? "";
       const res = await fetch(`${apiBase}/api/v1/import/file`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -186,7 +186,7 @@ export default function HomePage() {
     setNotice(null);
     try {
       const apiBase =
-        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+        process.env.NEXT_PUBLIC_API_URL ?? "";
       const res = await fetch(`${apiBase}/api/v1/projects/generate-draft`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -273,7 +273,7 @@ export default function HomePage() {
 
     try {
       const apiBase =
-        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+        process.env.NEXT_PUBLIC_API_URL ?? "";
       const res = await fetch(`${apiBase}/api/v1/projects/plan`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -289,7 +289,7 @@ export default function HomePage() {
       setSelectedThemeSlug(data.plan.recommendedThemeSlug);
     } catch {
       setNotice(
-        "API local indisponível em http://localhost:4000. Inicia @creative/api para pré-visualizar o plano inteligente."
+        "API indisponível neste momento. Tenta novamente dentro de instantes."
       );
     } finally {
       setLoading(false);

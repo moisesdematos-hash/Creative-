@@ -9,6 +9,10 @@ const nextConfig: NextConfig = {
     "@creative/card-engine",
     "@creative/renderer",
     "@creative/ai-orchestrator",
+    "@creative/ai-gateway",
+    "@creative/billing-core",
+    "@creative/security",
+    "@creative/import-engine",
   ],
 };
 

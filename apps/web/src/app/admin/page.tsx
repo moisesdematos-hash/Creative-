@@ -115,7 +115,7 @@ export default function AdminPage() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+  const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "";
 
   const fetchOverview = useCallback(async () => {
     setLoading(true);
@@ -134,7 +134,7 @@ export default function AdminPage() {
       }
       setStatusMsg(null);
     } catch {
-      setStatusMsg("API local indisponível em http://localhost:4000.");
+      setStatusMsg("API indisponível neste momento.");
     } finally {
       setLoading(false);
     }

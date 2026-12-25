@@ -243,7 +243,7 @@ export default function StudioPage() {
     setAgentMessage("A gerar guião de orador com IA...");
     try {
       const apiBase =
-        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+        process.env.NEXT_PUBLIC_API_URL ?? "";
       const res = await fetch(`${apiBase}/api/v1/studio/generate-notes`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -283,7 +283,7 @@ export default function StudioPage() {
     setPublishing(true);
     try {
       const apiBase =
-        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+        process.env.NEXT_PUBLIC_API_URL ?? "";
       const res = await fetch(`${apiBase}/api/v1/publish-preview`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -304,7 +304,7 @@ export default function StudioPage() {
     if (!publishedSlug) return;
     try {
       const apiBase =
-        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+        process.env.NEXT_PUBLIC_API_URL ?? "";
       await fetch(`${apiBase}/api/v1/public/${encodeURIComponent(publishedSlug)}`, {
         method: "DELETE",
       });
@@ -320,7 +320,7 @@ export default function StudioPage() {
     setExportingPdf(true);
     try {
       const apiBase =
-        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+        process.env.NEXT_PUBLIC_API_URL ?? "";
       const res = await fetch(`${apiBase}/api/v1/export/pdf`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -347,7 +347,7 @@ export default function StudioPage() {
     setExportingPptx(true);
     try {
       const apiBase =
-        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+        process.env.NEXT_PUBLIC_API_URL ?? "";
       const res = await fetch(`${apiBase}/api/v1/export/pptx`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -495,7 +495,7 @@ export default function StudioPage() {
 
     try {
       const apiBase =
-        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+        process.env.NEXT_PUBLIC_API_URL ?? "";
       const res = await fetch(`${apiBase}/api/v1/studio/agent-edit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -610,7 +610,7 @@ export default function StudioPage() {
     );
     try {
       const apiBase =
-        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+        process.env.NEXT_PUBLIC_API_URL ?? "";
       const res = await fetch(`${apiBase}/api/v1/assets/generate-visual`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -653,7 +653,7 @@ export default function StudioPage() {
     try {
       const isSlide = pngPreset === "slide-16x9";
       const apiBase =
-        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+        process.env.NEXT_PUBLIC_API_URL ?? "";
       const res = await fetch(`${apiBase}/api/v1/export/png`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -682,7 +682,7 @@ export default function StudioPage() {
   async function handleExportFormat(format: "document" | "website" | "social") {
     try {
       const apiBase =
-        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+        process.env.NEXT_PUBLIC_API_URL ?? "";
       const res = await fetch(`${apiBase}/api/v1/export/html`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
