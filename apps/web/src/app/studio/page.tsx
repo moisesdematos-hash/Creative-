@@ -149,6 +149,9 @@ export default function StudioPage() {
   >("instagram-portrait");
   const [imagePrompt, setImagePrompt] = useState("");
   const [generatingVisual, setGeneratingVisual] = useState(false);
+  const [generatingNotes, setGeneratingNotes] = useState(false);
+  const [showTeleprompter, setShowTeleprompter] = useState(true);
+  const [presentSeconds, setPresentSeconds] = useState(0);
 
   // Load draft handed off from Home or previous session
   useEffect(() => {
@@ -208,11 +211,18 @@ export default function StudioPage() {
     setSelectedIndex((i) => Math.min(i, next.length - 1));
   }, [cards, historyFuture]);
 
-  // Fullscreen keyboard navigation
+  // Fullscreen keyboard navigation & live timer
   useEffect(() => {
-    if (!presenting) return;
+    if (!presenting) {
+      setPresentSeconds(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setPresentSeconds((s) => s + 1);
+    }, 1000);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setPresenting(false);
+      if (e.key === "t" || e.key === "T") setShowTeleprompter((v) => !v);
       if (e.key === "ArrowRight" || e.key === " ") {
         setSelectedIndex((i) => Math.min(cards.length - 1, i + 1));
       }
@@ -221,8 +231,34 @@ export default function StudioPage() {
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [presenting, cards.length]);
+
+  async function handleGenerateNotes() {
+    if (generatingNotes) return;
+    setGeneratingNotes(true);
+    setAgentMessage("A gerar guião de orador com IA...");
+    try {
+      const apiBase =
+        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+      const res = await fetch(`${apiBase}/api/v1/studio/generate-notes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, cards }),
+      });
+      if (!res.ok) throw new Error("Erro ao gerar guião.");
+      const data = (await res.json()) as { provider: string; cards: Card[] };
+      commitCards(data.cards);
+      setAgentMessage(`Guião de orador gerado (${data.provider}). Ativa no modo Apresentar.`);
+    } catch {
+      setAgentMessage("Não foi possível gerar o guião neste momento.");
+    } finally {
+      setGeneratingNotes(false);
+    }
+  }
 
   const activeTheme = getThemeBySlug(themeSlug);
   const activeCard = cards[selectedIndex] ?? cards[0]!;
@@ -732,7 +768,20 @@ export default function StudioPage() {
             )}
         </div>
 
-        <div className="fixed bottom-6 flex items-center gap-4 text-sm">
+        {showTeleprompter && activeCard.semanticContent.notes && (
+          <div
+            className="fixed bottom-16 mx-auto max-w-2xl rounded-2xl border px-5 py-3 text-center text-sm leading-relaxed shadow-lg backdrop-blur-md"
+            style={{
+              backgroundColor: "rgba(9,13,22,0.82)",
+              borderColor: "rgba(255,255,255,0.16)",
+              color: "#f8fafc",
+            }}
+          >
+            {activeCard.semanticContent.notes}
+          </div>
+        )}
+
+        <div className="fixed bottom-5 flex items-center gap-3 text-sm">
           <button
             type="button"
             disabled={selectedIndex === 0}
@@ -744,6 +793,18 @@ export default function StudioPage() {
           <span style={{ color: activeTheme.tokens.colors.mutedText }}>
             {selectedIndex + 1} / {cards.length}
           </span>
+          <span className="font-mono text-xs opacity-70">
+            {String(Math.floor(presentSeconds / 60)).padStart(2, "0")}:
+            {String(presentSeconds % 60).padStart(2, "0")}
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowTeleprompter((v) => !v)}
+            className="rounded-full border border-neutral-500/30 px-2.5 py-1 text-[11px] font-medium opacity-80 hover:opacity-100"
+            title="Mostrar/ocultar teleprompter (tecla T)"
+          >
+            {showTeleprompter ? "Ocultar guião" : "Guião"}
+          </button>
           <button
             type="button"
             disabled={selectedIndex >= cards.length - 1}
@@ -1287,6 +1348,19 @@ export default function StudioPage() {
                   className="btn-press btn-brand w-full rounded-xl px-3 py-1.5 text-xs font-semibold disabled:opacity-60"
                 >
                   {agentLoading ? "A editar com IA..." : "Aplicar alteração"}
+                </button>
+                <button
+                  type="button"
+                  disabled={generatingNotes}
+                  onClick={() => void handleGenerateNotes()}
+                  className="btn-press w-full rounded-xl border px-3 py-1.5 text-[11px] font-medium disabled:opacity-60"
+                  style={{
+                    borderColor: "var(--accent-soft-border)",
+                    backgroundColor: "var(--accent-soft)",
+                    color: "var(--accent-soft-fg)",
+                  }}
+                >
+                  {generatingNotes ? "A gerar guião..." : "Gerar guião / teleprompter IA"}
                 </button>
               </form>
               {agentMessage && (

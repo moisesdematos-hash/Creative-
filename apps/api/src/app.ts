@@ -668,6 +668,76 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
     };
   });
 
+  app.post("/api/v1/studio/generate-notes", async (request, reply) => {
+    const parsed = z
+      .object({
+        title: z.string().trim().min(1).max(160),
+        cards: z.array(cardSchema).min(1).max(40),
+      })
+      .safeParse(request.body);
+
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: "validation_error",
+        issues: parsed.error.flatten(),
+      });
+    }
+
+    let provider = "deterministic-local";
+    let notesList: string[] | null = null;
+
+    if (dailyBudget.canSpend(0.02)) {
+      try {
+        const slidesText = parsed.data.cards
+          .map(
+            (c, i) =>
+              `Slide ${i + 1}: ${c.semanticContent.title ?? ""} | ${c.semanticContent.subtitle ?? ""} | ${(c.semanticContent.bullets ?? []).join("; ")}`
+          )
+          .join("\n");
+
+        const completion = await aiGateway.complete({
+          tier: "economy",
+          task: "generate_speaker_notes",
+          temperature: 0.5,
+          maxOutputTokens: 1600,
+          systemPrompt:
+            "És um coach de apresentações do CREATIVE. Escreve um guião falado natural e persuasivo em português (2 a 3 frases por slide, ~25 segundos cada). Responde APENAS com JSON válido (sem markdown): {\"notes\":[\"guião slide 1\",\"guião slide 2\",...]}.",
+          userPrompt: `Apresentação: ${parsed.data.title}\n\n${slidesText}`,
+        });
+
+        const cleaned = completion.text
+          .replace(/^```(?:json)?\s*/i, "")
+          .replace(/\s*```$/i, "")
+          .trim();
+        const json = JSON.parse(cleaned) as { notes?: unknown[] };
+        if (Array.isArray(json.notes) && json.notes.length > 0) {
+          notesList = json.notes.map((n) => String(n).slice(0, 800));
+          provider = completion.provider;
+        }
+      } catch (err) {
+        app.log.warn({ err }, "Speaker notes generation fell back locally");
+      }
+    }
+
+    const updatedCards = parsed.data.cards.map((c, idx) => ({
+      ...c,
+      semanticContent: {
+        ...c.semanticContent,
+        notes:
+          notesList?.[idx] ??
+          `Neste slide sobre "${c.semanticContent.title ?? `Slide ${idx + 1}`}", destaque ${c.semanticContent.subtitle ?? "a ideia principal"} e ligue ao próximo ponto de forma clara.`,
+      },
+      updatedAt: new Date().toISOString(),
+    }));
+
+    recordAudit("studio.speaker_notes_generated", "project", parsed.data.title, {
+      provider,
+      slideCount: updatedCards.length,
+    });
+
+    return { provider, cards: updatedCards };
+  });
+
   app.post("/api/v1/import/parse", async (request, reply) => {
     const parsed = importParseSchema.safeParse(request.body);
     if (!parsed.success) {
