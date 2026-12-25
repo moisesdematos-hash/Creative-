@@ -15,9 +15,9 @@ const envSchema = z.object({
 
   // AI Providers (Server-side only)
   GROQ_API_KEY: optionalNonEmpty,
-  GROQ_MODEL: z.string().default("llama-3.3-70b-versatile"),
+  GROQ_MODEL: z.string().default("qwen/qwen3.8-27b"),
   GEMINI_API_KEY: optionalNonEmpty,
-  GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
+  GEMINI_MODEL: z.string().default("gemini-3.5-flash-lite"),
   OPENROUTER_API_KEY: optionalNonEmpty,
   OPENROUTER_MODEL: z.string().default("openrouter/auto"),
 

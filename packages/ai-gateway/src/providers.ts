@@ -43,7 +43,7 @@ export class GroqProviderAdapter implements AiProviderAdapter {
 
   constructor(
     private readonly apiKey: string,
-    private readonly model = "llama-3.3-70b-versatile"
+    private readonly model = "qwen/qwen3.8-27b"
   ) {}
 
   async complete(request: AiCompletionRequest) {
@@ -90,7 +90,7 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
 
   constructor(
     private readonly apiKey: string,
-    private readonly model = "gemini-2.5-flash"
+    private readonly model = "gemini-3.5-flash-lite"
   ) {}
 
   async complete(request: AiCompletionRequest) {
