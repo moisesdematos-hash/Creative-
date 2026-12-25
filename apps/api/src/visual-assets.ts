@@ -1,5 +1,7 @@
 import { getThemeBySlug } from "@creative/design-system";
 
+export type VisualAssetMode = "photo" | "illustration" | "svg";
+
 function escapeXml(input: string): string {
   return input
     .replaceAll("&", "&amp;")
@@ -16,6 +18,20 @@ function hashSeed(input: string): number {
     h = Math.imul(h, 16777619);
   }
   return Math.abs(h);
+}
+
+export function buildAiImagePrompt(params: {
+  topic: string;
+  themeSlug: string;
+  mode: Exclude<VisualAssetMode, "svg">;
+  customPrompt?: string;
+}): string {
+  const theme = getThemeBySlug(params.themeSlug);
+  const base = (params.customPrompt?.trim() || params.topic.trim()).slice(0, 180);
+  if (params.mode === "illustration") {
+    return `Clean modern editorial vector illustration about ${base}, style: ${theme.tokens.imageStyle}, balanced minimal composition, no text, no watermark, high quality`;
+  }
+  return `High-resolution editorial photography representing ${base}, style: ${theme.tokens.imageStyle}, natural cinematic lighting, clean composition, no text, no watermark`;
 }
 
 /**
@@ -81,4 +97,72 @@ export function generateContextualArtworkDataUrl(params: {
 </svg>`;
 
   return `data:image/svg+xml;base64,${Buffer.from(svg, "utf8").toString("base64")}`;
+}
+
+/**
+ * Generates a real AI photographic or editorial illustration image (as a base64 data URL
+ * so it embeds cleanly in PDF, PPTX and offline HTML exports), falling back safely to
+ * contextual SVG artwork if the external generator is unavailable or times out.
+ */
+export async function generateSlideVisualDataUrl(params: {
+  topic: string;
+  themeSlug: string;
+  mode?: VisualAssetMode;
+  customPrompt?: string;
+  timeoutMs?: number;
+}): Promise<{ imageUrl: string; source: "ai-photo" | "ai-illustration" | "svg-fallback" | "svg-local"; promptUsed: string }> {
+  const mode: VisualAssetMode = params.mode ?? "photo";
+
+  if (mode === "svg") {
+    return {
+      imageUrl: generateContextualArtworkDataUrl({
+        topic: params.customPrompt?.trim() || params.topic,
+        themeSlug: params.themeSlug,
+      }),
+      source: "svg-local",
+      promptUsed: params.topic,
+    };
+  }
+
+  const promptUsed = buildAiImagePrompt({
+    topic: params.topic,
+    themeSlug: params.themeSlug,
+    mode,
+    customPrompt: params.customPrompt,
+  });
+  const seed = hashSeed(`${promptUsed}:${params.themeSlug}`);
+  const externalUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptUsed)}?width=1024&height=576&nologo=true&seed=${seed}`;
+
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), params.timeoutMs ?? 15_000);
+  try {
+    const res = await fetch(externalUrl, {
+      signal: ac.signal,
+      headers: { Accept: "image/*" },
+    });
+    const contentType = res.headers.get("content-type") ?? "";
+    if (!res.ok || !contentType.startsWith("image/")) {
+      throw new Error(`Image provider returned ${res.status}`);
+    }
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.byteLength < 1000) {
+      throw new Error("Image payload too small");
+    }
+    return {
+      imageUrl: `data:${contentType.split(";")[0]};base64,${buf.toString("base64")}`,
+      source: mode === "illustration" ? "ai-illustration" : "ai-photo",
+      promptUsed,
+    };
+  } catch {
+    return {
+      imageUrl: generateContextualArtworkDataUrl({
+        topic: params.customPrompt?.trim() || params.topic,
+        themeSlug: params.themeSlug,
+      }),
+      source: "svg-fallback",
+      promptUsed,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
 }

@@ -147,6 +147,8 @@ export default function StudioPage() {
   const [pngPreset, setPngPreset] = useState<
     "slide-16x9" | "instagram-portrait" | "instagram-square" | "instagram-story" | "linkedin-carousel"
   >("instagram-portrait");
+  const [imagePrompt, setImagePrompt] = useState("");
+  const [generatingVisual, setGeneratingVisual] = useState(false);
 
   // Load draft handed off from Home or previous session
   useEffect(() => {
@@ -562,7 +564,14 @@ export default function StudioPage() {
     commitCards(next);
   }
 
-  async function handleGenerateVisual() {
+  async function handleGenerateVisual(mode: "photo" | "illustration" | "svg" = "photo") {
+    if (generatingVisual) return;
+    setGeneratingVisual(true);
+    setAgentMessage(
+      mode === "svg"
+        ? "A gerar arte vetorial..."
+        : `A gerar ${mode === "illustration" ? "ilustração" : "foto"} com IA...`
+    );
     try {
       const apiBase =
         process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
@@ -572,10 +581,12 @@ export default function StudioPage() {
         body: JSON.stringify({
           topic: activeCard.semanticContent.title || title,
           themeSlug,
+          mode,
+          customPrompt: imagePrompt.trim() || undefined,
         }),
       });
       if (!res.ok) throw new Error("Falha ao gerar visual.");
-      const data = (await res.json()) as { imageUrl: string };
+      const data = (await res.json()) as { imageUrl: string; source?: string };
       const next = cards.map((c) =>
         c.id === activeCard.id
           ? {
@@ -586,9 +597,19 @@ export default function StudioPage() {
           : c
       );
       commitCards(next);
-      setAgentMessage("Visual contextual gerado e aplicado ao cartão.");
+      setAgentMessage(
+        data.source === "ai-photo"
+          ? "Foto gerada por IA aplicada ao cartão."
+          : data.source === "ai-illustration"
+            ? "Ilustração gerada por IA aplicada ao cartão."
+            : data.source === "svg-fallback"
+              ? "Provedor externo indisponível; arte editorial SVG aplicada."
+              : "Arte editorial SVG aplicada ao cartão."
+      );
     } catch {
       setAgentMessage("Não foi possível gerar o visual neste momento.");
+    } finally {
+      setGeneratingVisual(false);
     }
   }
 
@@ -1289,19 +1310,55 @@ export default function StudioPage() {
                   className="hidden"
                 />
               </label>
-              <button
-                type="button"
-                onClick={() => void handleGenerateVisual()}
-                className="btn-press mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium"
-                style={{
-                  borderColor: "var(--accent-soft-border)",
-                  backgroundColor: "var(--accent-soft)",
-                  color: "var(--accent-soft-fg)",
-                }}
-              >
-                <Sparkles className="h-3 w-3" />
-                Gerar visual automático
-              </button>
+              <input
+                type="text"
+                value={imagePrompt}
+                onChange={(e) => setImagePrompt(e.target.value)}
+                placeholder="Descreve a imagem (opcional)..."
+                className="mt-1.5 w-full rounded-lg border bg-transparent px-2.5 py-1.5 text-[11px] focus:outline-none"
+                style={{ borderColor: "var(--border)", color: "var(--fg)" }}
+              />
+              <div className="mt-1.5 grid grid-cols-3 gap-1">
+                <button
+                  type="button"
+                  disabled={generatingVisual}
+                  onClick={() => void handleGenerateVisual("photo")}
+                  className="btn-press rounded-lg border px-1.5 py-1.5 text-[10px] font-semibold disabled:opacity-50"
+                  style={{
+                    borderColor: "var(--accent-soft-border)",
+                    backgroundColor: "var(--accent-soft)",
+                    color: "var(--accent-soft-fg)",
+                  }}
+                >
+                  Foto IA
+                </button>
+                <button
+                  type="button"
+                  disabled={generatingVisual}
+                  onClick={() => void handleGenerateVisual("illustration")}
+                  className="btn-press rounded-lg border px-1.5 py-1.5 text-[10px] font-semibold disabled:opacity-50"
+                  style={{
+                    borderColor: "var(--border)",
+                    backgroundColor: "var(--bg-elevated)",
+                    color: "var(--fg)",
+                  }}
+                >
+                  Ilustração
+                </button>
+                <button
+                  type="button"
+                  disabled={generatingVisual}
+                  onClick={() => void handleGenerateVisual("svg")}
+                  className="btn-press rounded-lg border px-1.5 py-1.5 text-[10px] font-semibold disabled:opacity-50"
+                  style={{
+                    borderColor: "var(--border)",
+                    backgroundColor: "var(--bg-elevated)",
+                    color: "var(--fg)",
+                  }}
+                >
+                  Arte SVG
+                </button>
+              </div>
               {typeof activeCard.styleOverrides?.imageUrl === "string" && (
                 <button
                   type="button"

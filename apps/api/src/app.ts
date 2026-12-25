@@ -35,7 +35,10 @@ import {
   renderHtmlToPdfBuffer,
   renderHtmlToPngBuffer,
 } from "./headless-export.js";
-import { generateContextualArtworkDataUrl } from "./visual-assets.js";
+import {
+  generateContextualArtworkDataUrl,
+  generateSlideVisualDataUrl,
+} from "./visual-assets.js";
 import { extractFromUrlOrYouTube } from "./url-to-ebook.js";
 import {
   parseStructuredText,
@@ -1084,6 +1087,8 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
       .object({
         topic: z.string().trim().min(2).max(160),
         themeSlug: z.string().trim().min(1).max(60).default("minimalista"),
+        mode: z.enum(["photo", "illustration", "svg"]).default("svg"),
+        customPrompt: z.string().trim().max(300).optional(),
       })
       .safeParse(request.body);
     if (!parsed.success) {
@@ -1092,11 +1097,13 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
         issues: parsed.error.flatten(),
       });
     }
-    const imageUrl = generateContextualArtworkDataUrl(parsed.data);
+    const result = await generateSlideVisualDataUrl(parsed.data);
     recordAudit("asset.visual_generated", "asset", null, {
       themeSlug: parsed.data.themeSlug,
+      mode: parsed.data.mode,
+      source: result.source,
     });
-    return { imageUrl };
+    return result;
   });
 
   app.post("/api/v1/publish-preview", async (request, reply) => {
