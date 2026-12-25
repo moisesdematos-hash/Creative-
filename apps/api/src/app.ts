@@ -1,14 +1,42 @@
+import { randomUUID } from "node:crypto";
+import { AiGateway, BudgetExceededError, MockAiProvider } from "@creative/ai-gateway";
+import {
+  interpretCreativePrompt,
+  runGenerationPipeline,
+} from "@creative/ai-orchestrator";
 import {
   createProjectInputSchema,
   createWorkspaceInputSchema,
+  projectTypeSchema,
+  uuidSchema,
 } from "@creative/core-schema";
 import { buildAuditEvent } from "@creative/security";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance } from "fastify";
+import { z } from "zod";
 import { createUserSupabaseClient, requireAuth } from "./auth.js";
 import type { ApiEnv } from "./env.js";
+import { InMemoryJobStore, type StoredJob } from "./jobs.js";
+
+const planRequestSchema = z.object({
+  prompt: z.string().trim().min(3).max(4000),
+  explicitType: projectTypeSchema.optional(),
+  hasAttachments: z.boolean().optional(),
+  includeGeneratedImages: z.boolean().optional(),
+});
+
+const generateRequestSchema = z.object({
+  workspaceId: uuidSchema,
+  projectId: uuidSchema.optional(),
+  prompt: z.string().trim().min(3).max(4000),
+  idempotencyKey: z.string().trim().min(4).max(120),
+  explicitType: projectTypeSchema.optional(),
+  maxAllowedCredits: z.number().int().min(1).max(500).default(50),
+  hasAttachments: z.boolean().optional(),
+  includeGeneratedImages: z.boolean().optional(),
+});
 
 export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
   const app = Fastify({
@@ -19,6 +47,16 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
     trustProxy: true,
     bodyLimit: 2 * 1024 * 1024,
   });
+
+  const aiGateway = new AiGateway({
+    providers: [new MockAiProvider()],
+    maxRetriesPerProvider: 1,
+    onUsage: (usage) => {
+      app.log.info({ aiUsage: usage }, "ai_usage");
+    },
+  });
+
+  const jobStore = new InMemoryJobStore();
 
   await app.register(helmet, {
     contentSecurityPolicy: false,
@@ -38,7 +76,8 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
     return {
       status: "ok",
       service: "creative-api",
-      version: "0.1.0",
+      version: "0.2.0",
+      aiMode: "mock-local",
       timestamp: new Date().toISOString(),
     };
   });
@@ -60,6 +99,155 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
     }
     return { themes: data ?? [] };
   });
+
+  app.post("/api/v1/projects/plan", async (request, reply) => {
+    const parsed = planRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: "validation_error",
+        issues: parsed.error.flatten(),
+      });
+    }
+    const plan = interpretCreativePrompt(parsed.data.prompt, {
+      explicitType: parsed.data.explicitType,
+      hasAttachments: parsed.data.hasAttachments,
+      includeGeneratedImages: parsed.data.includeGeneratedImages,
+    });
+    return { plan };
+  });
+
+  app.post(
+    "/api/v1/projects/generate",
+    {
+      preHandler: async (req, reply) => requireAuth(req, reply, env),
+    },
+    async (request, reply) => {
+      const ctx = request.authContext!;
+      const parsed = generateRequestSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: "validation_error",
+          issues: parsed.error.flatten(),
+        });
+      }
+
+      const existing = jobStore.findByIdempotency(ctx.userId, parsed.data.idempotencyKey);
+      if (existing) {
+        return reply.code(202).send({
+          jobId: existing.id,
+          projectId: existing.projectId,
+          status: existing.status,
+          idempotentReplay: true,
+        });
+      }
+
+      const jobId = randomUUID();
+      const projectId = parsed.data.projectId ?? randomUUID();
+      const now = new Date().toISOString();
+      const storedJob: StoredJob = {
+        id: jobId,
+        userId: ctx.userId,
+        workspaceId: parsed.data.workspaceId,
+        projectId,
+        idempotencyKey: parsed.data.idempotencyKey,
+        status: "pending",
+        events: [],
+        createdAt: now,
+        updatedAt: now,
+      };
+      jobStore.save(storedJob);
+
+      void runGenerationPipeline({
+        jobId,
+        projectId,
+        prompt: parsed.data.prompt,
+        gateway: aiGateway,
+        maxAllowedCredits: parsed.data.maxAllowedCredits,
+        explicitType: parsed.data.explicitType,
+        hasAttachments: parsed.data.hasAttachments,
+        includeGeneratedImages: parsed.data.includeGeneratedImages,
+        onEvent: (event) => {
+          storedJob.events.push(event);
+          storedJob.status = event.status;
+          storedJob.updatedAt = event.timestamp;
+        },
+      })
+        .then((result) => {
+          storedJob.result = result;
+          storedJob.status = result.status;
+          storedJob.updatedAt = new Date().toISOString();
+        })
+        .catch((err) => {
+          storedJob.status = "failed";
+          storedJob.errorMessage =
+            err instanceof BudgetExceededError
+              ? err.message
+              : err instanceof Error
+                ? err.message
+                : "Erro ao executar geração.";
+          storedJob.updatedAt = new Date().toISOString();
+        });
+
+      return reply.code(202).send({
+        jobId,
+        projectId,
+        status: storedJob.status,
+      });
+    }
+  );
+
+  app.get(
+    "/api/v1/jobs/:jobId",
+    {
+      preHandler: async (req, reply) => requireAuth(req, reply, env),
+    },
+    async (request, reply) => {
+      const ctx = request.authContext!;
+      const params = request.params as { jobId: string };
+      const job = jobStore.getForUser(params.jobId, ctx.userId);
+      if (!job) {
+        return reply.code(404).send({ error: "job_not_found" });
+      }
+      return {
+        job: {
+          id: job.id,
+          projectId: job.projectId,
+          status: job.status,
+          events: job.events,
+          result: job.result,
+          errorMessage: job.errorMessage,
+          createdAt: job.createdAt,
+          updatedAt: job.updatedAt,
+        },
+      };
+    }
+  );
+
+  app.get(
+    "/api/v1/jobs/:jobId/events",
+    {
+      preHandler: async (req, reply) => requireAuth(req, reply, env),
+    },
+    async (request, reply) => {
+      const ctx = request.authContext!;
+      const params = request.params as { jobId: string };
+      const job = jobStore.getForUser(params.jobId, ctx.userId);
+      if (!job) {
+        return reply.code(404).send({ error: "job_not_found" });
+      }
+
+      reply.raw.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+      });
+
+      for (const evt of job.events) {
+        reply.raw.write(`event: ${evt.type}\ndata: ${JSON.stringify(evt)}\n\n`);
+      }
+      reply.raw.end();
+    }
+  );
 
   app.get(
     "/api/v1/workspaces",

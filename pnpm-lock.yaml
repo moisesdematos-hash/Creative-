@@ -20,6 +20,12 @@ importers:
 
   apps/api:
     dependencies:
+      '@creative/ai-gateway':
+        specifier: workspace:*
+        version: link:../../packages/ai-gateway
+      '@creative/ai-orchestrator':
+        specifier: workspace:*
+        version: link:../../packages/ai-orchestrator
       '@creative/core-schema':
         specifier: workspace:*
         version: link:../../packages/core-schema
@@ -125,6 +131,47 @@ importers:
       typescript:
         specifier: 5.8.3
         version: 5.8.3
+
+  packages/ai-gateway:
+    dependencies:
+      '@creative/core-schema':
+        specifier: workspace:*
+        version: link:../core-schema
+      zod:
+        specifier: 3.24.4
+        version: 3.24.4
+    devDependencies:
+      '@types/node':
+        specifier: 22.15.29
+        version: 22.15.29
+      typescript:
+        specifier: 5.8.3
+        version: 5.8.3
+      vitest:
+        specifier: 3.2.4
+        version: 3.2.4(@types/node@22.15.29)(jiti@1.21.7)(tsx@4.19.4)(yaml@2.9.1)
+
+  packages/ai-orchestrator:
+    dependencies:
+      '@creative/ai-gateway':
+        specifier: workspace:*
+        version: link:../ai-gateway
+      '@creative/core-schema':
+        specifier: workspace:*
+        version: link:../core-schema
+      zod:
+        specifier: 3.24.4
+        version: 3.24.4
+    devDependencies:
+      '@types/node':
+        specifier: 22.15.29
+        version: 22.15.29
+      typescript:
+        specifier: 5.8.3
+        version: 5.8.3
+      vitest:
+        specifier: 3.2.4
+        version: 3.2.4(@types/node@22.15.29)(jiti@1.21.7)(tsx@4.19.4)(yaml@2.9.1)
 
   packages/core-schema:
     dependencies:

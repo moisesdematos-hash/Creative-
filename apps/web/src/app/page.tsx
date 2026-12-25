@@ -6,6 +6,7 @@ import {
   Globe,
   Home,
   LayoutTemplate,
+  Loader2,
   Palette,
   Presentation,
   Settings,
@@ -17,10 +18,28 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+interface PlanOutlineItem {
+  index: number;
+  title: string;
+  cardType: string;
+  layoutId: string;
+  purpose: string;
+}
+
+interface CreativePlanPreview {
+  intent: string;
+  projectType: string;
+  aspectRatio: string;
+  sectionCount: number;
+  recommendedThemeSlug: string;
+  estimatedCredits: number;
+  outline: PlanOutlineItem[];
+}
+
 const SUGGESTIONS = [
   {
     label: "Apresentação",
-    prompt: "Cria uma apresentação sobre inteligência artificial.",
+    prompt: "Cria uma apresentação de 6 slides sobre inteligência artificial.",
     icon: Presentation,
   },
   {
@@ -55,14 +74,40 @@ const NAV_ITEMS = [
 
 export default function HomePage() {
   const [prompt, setPrompt] = useState("");
+  const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [plan, setPlan] = useState<CreativePlanPreview | null>(null);
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!prompt.trim()) return;
-    setNotice(
-      "Pedido registado na fundação (FASE 1). O motor de geração inteligente será ativado na FASE 2."
-    );
+    if (!prompt.trim() || loading) return;
+
+    setLoading(true);
+    setNotice(null);
+    setPlan(null);
+
+    try {
+      const apiBase =
+        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+      const res = await fetch(`${apiBase}/api/v1/projects/plan`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: prompt.trim() }),
+      });
+
+      if (!res.ok) {
+        throw new Error("Não foi possível gerar o plano neste momento.");
+      }
+
+      const data = (await res.json()) as { plan: CreativePlanPreview };
+      setPlan(data.plan);
+    } catch {
+      setNotice(
+        "API local indisponível em http://localhost:4000. Inicia @creative/api para pré-visualizar o plano inteligente."
+      );
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -151,10 +196,15 @@ export default function HomePage() {
 
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-neutral-800"
+                disabled={loading}
+                className="inline-flex items-center gap-2 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-neutral-800 disabled:opacity-60"
               >
-                <Sparkles className="h-4 w-4" />
-                Criar
+                {loading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
+                Planear
               </button>
             </div>
           </form>
@@ -163,6 +213,48 @@ export default function HomePage() {
             <p className="mt-4 rounded-xl border border-neutral-200 bg-white px-4 py-3 text-center text-sm text-neutral-700">
               {notice}
             </p>
+          )}
+
+          {plan && (
+            <section className="mt-6 rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-3">
+                <div>
+                  <p className="text-xs font-medium uppercase tracking-wider text-neutral-500">
+                    Plano estruturado · {plan.projectType} · {plan.aspectRatio}
+                  </p>
+                  <h2 className="mt-0.5 text-base font-semibold text-neutral-900">
+                    {plan.intent}
+                  </h2>
+                </div>
+                <div className="flex items-center gap-2 text-xs font-medium">
+                  <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-neutral-700">
+                    Tema: {plan.recommendedThemeSlug}
+                  </span>
+                  <span className="rounded-full bg-neutral-900 px-2.5 py-1 text-white">
+                    ~{plan.estimatedCredits} créditos
+                  </span>
+                </div>
+              </div>
+
+              <ol className="mt-4 space-y-2">
+                {plan.outline.map((item) => (
+                  <li
+                    key={item.index}
+                    className="flex items-start justify-between gap-3 rounded-lg bg-neutral-50 px-3 py-2 text-sm"
+                  >
+                    <div>
+                      <span className="font-medium text-neutral-900">
+                        {item.index + 1}. {item.title}
+                      </span>
+                      <p className="text-xs text-neutral-500">{item.purpose}</p>
+                    </div>
+                    <span className="shrink-0 rounded border border-neutral-200 bg-white px-2 py-0.5 text-[11px] text-neutral-600">
+                      {item.layoutId}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
           )}
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
