@@ -23,6 +23,7 @@ import {
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 interface PlanOutlineItem {
   index: number;
@@ -243,14 +244,26 @@ export default function HomePage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[#fafaf9] text-neutral-900">
+    <div
+      className="flex min-h-screen"
+      style={{ backgroundColor: "var(--bg)", color: "var(--fg)" }}
+    >
       {/* Sidebar */}
-      <aside className="hidden w-64 flex-col border-r border-neutral-200 bg-white px-4 py-6 md:flex">
+      <aside
+        className="hidden w-64 flex-col border-r px-4 py-6 md:flex"
+        style={{
+          borderColor: "var(--border)",
+          backgroundColor: "var(--bg-elevated)",
+        }}
+      >
         <div className="mb-8 flex items-center gap-2.5 px-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-neutral-900 text-white">
+          <div className="btn-brand flex h-8 w-8 items-center justify-center rounded-lg">
             <Sparkles className="h-4 w-4" />
           </div>
-          <span className="text-sm font-semibold tracking-[0.18em]">
+          <span
+            className="text-sm font-bold tracking-[0.16em]"
+            style={{ color: "var(--accent)" }}
+          >
             CREATIVE
           </span>
         </div>
@@ -262,11 +275,12 @@ export default function HomePage() {
               <Link
                 key={item.label}
                 href={item.href}
-                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition ${
-                  item.active
-                    ? "bg-neutral-100 font-medium text-neutral-900"
-                    : "text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900"
-                }`}
+                className="btn-press flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition"
+                style={{
+                  backgroundColor: item.active ? "var(--accent-soft)" : "transparent",
+                  color: item.active ? "var(--accent-soft-fg)" : "var(--fg-muted)",
+                  fontWeight: item.active ? 600 : 400,
+                }}
               >
                 <Icon className="h-4 w-4" />
                 {item.label}
@@ -275,10 +289,17 @@ export default function HomePage() {
           })}
         </nav>
 
-        <div className="mt-auto border-t border-neutral-200 pt-4">
+        <div className="mt-auto space-y-3 border-t pt-4" style={{ borderColor: "var(--border)" }}>
+          <div className="flex items-center justify-between px-2">
+            <span className="text-xs" style={{ color: "var(--fg-subtle)" }}>
+              Tema
+            </span>
+            <ThemeToggle />
+          </div>
           <Link
             href="/login"
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-neutral-600 transition hover:bg-neutral-50 hover:text-neutral-900"
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition hover:opacity-80"
+            style={{ color: "var(--fg-muted)" }}
           >
             <User className="h-4 w-4" />
             Entrar / Perfil
@@ -290,17 +311,25 @@ export default function HomePage() {
       <main className="flex flex-1 flex-col items-center justify-center px-6 py-16">
         <div className="w-full max-w-2xl">
           <div className="mb-8 text-center">
-            <p className="mb-2 text-xs font-medium uppercase tracking-[0.2em] text-neutral-500">
+            <span
+              className="mb-3 inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.1em]"
+              style={{
+                borderColor: "var(--accent-soft-border)",
+                backgroundColor: "var(--accent-soft)",
+                color: "var(--accent-soft-fg)",
+              }}
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
               Imagine · Create · Transform · Publish
-            </p>
-            <h1 className="text-3xl font-semibold tracking-tight text-neutral-900 sm:text-4xl">
-              O que vamos criar hoje?
+            </span>
+            <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+              O que vamos <span className="text-brand-gradient">criar hoje?</span>
             </h1>
           </div>
 
           <form
             onSubmit={handleSubmit}
-            className="rounded-2xl border border-neutral-200 bg-white p-3 shadow-sm transition focus-within:border-neutral-400"
+            className="surface-card rounded-2xl p-3 shadow-sm"
           >
             <textarea
               value={prompt}
@@ -310,9 +339,13 @@ export default function HomePage() {
               }}
               rows={3}
               placeholder="Descreve uma apresentação, relatório, e-book, landing page ou carrossel..."
-              className="w-full resize-none border-0 bg-transparent px-2 py-2 text-base text-neutral-900 placeholder:text-neutral-400 focus:outline-none"
+              className="w-full resize-none border-0 bg-transparent px-2 py-2 text-base focus:outline-none"
+              style={{ color: "var(--fg)" }}
             />
-            <div className="flex items-center justify-between border-t border-neutral-100 pt-3">
+            <div
+              className="flex items-center justify-between border-t pt-3"
+              style={{ borderColor: "var(--border)" }}
+            >
               <input
                 ref={fileInputRef}
                 type="file"
@@ -324,7 +357,8 @@ export default function HomePage() {
                 type="button"
                 disabled={importing}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900 disabled:opacity-60"
+                className="btn-press inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition disabled:opacity-60"
+                style={{ color: "var(--accent)" }}
               >
                 {importing ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -337,7 +371,7 @@ export default function HomePage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="inline-flex items-center gap-2 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-neutral-800 disabled:opacity-60"
+                className="btn-press btn-brand inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-60"
               >
                 {loading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -350,7 +384,10 @@ export default function HomePage() {
           </form>
 
           {notice && (
-            <p className="mt-4 rounded-xl border border-neutral-200 bg-white px-4 py-3 text-center text-sm text-neutral-700">
+            <p
+              className="surface-card mt-4 rounded-xl px-4 py-3 text-center text-sm"
+              style={{ color: "var(--fg-muted)" }}
+            >
               {notice}
             </p>
           )}
@@ -476,7 +513,12 @@ export default function HomePage() {
                     setPrompt(item.prompt);
                     setNotice(null);
                   }}
-                  className="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-white px-3.5 py-1.5 text-xs font-medium text-neutral-700 transition hover:border-neutral-400 hover:text-neutral-900"
+                  className="btn-press inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition"
+                  style={{
+                    borderColor: "var(--border)",
+                    backgroundColor: "var(--bg-elevated)",
+                    color: "var(--fg-muted)",
+                  }}
                 >
                   <Icon className="h-3.5 w-3.5" />
                   {item.label}

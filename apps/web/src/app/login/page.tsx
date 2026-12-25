@@ -4,6 +4,7 @@ import { Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 
 export default function LoginPage() {
@@ -55,27 +56,36 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#fafaf9] px-6 py-16 text-neutral-900">
-      <div className="w-full max-w-sm rounded-2xl border border-neutral-200 bg-white p-7 shadow-sm">
-        <Link href="/" className="mb-6 flex items-center justify-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-neutral-900 text-white">
+    <div
+      className="flex min-h-screen flex-col items-center justify-center px-6 py-16"
+      style={{ backgroundColor: "var(--bg)", color: "var(--fg)" }}
+    >
+      <div className="fixed right-5 top-5">
+        <ThemeToggle />
+      </div>
+      <div className="surface-card w-full max-w-sm rounded-2xl p-7 shadow-sm">
+        <Link href="/landing" className="mb-6 flex items-center justify-center gap-2">
+          <div className="btn-brand flex h-8 w-8 items-center justify-center rounded-lg">
             <Sparkles className="h-4 w-4" />
           </div>
-          <span className="text-sm font-semibold tracking-[0.18em]">
+          <span
+            className="text-sm font-bold tracking-[0.16em]"
+            style={{ color: "var(--accent)" }}
+          >
             CREATIVE
           </span>
         </Link>
 
-        <h1 className="text-center text-xl font-semibold">
+        <h1 className="text-center text-xl font-bold">
           {mode === "signin" ? "Entrar na sua conta" : "Criar conta gratuita"}
         </h1>
-        <p className="mt-1 text-center text-xs text-neutral-500">
+        <p className="mt-1 text-center text-xs" style={{ color: "var(--fg-muted)" }}>
           Guarde e sincronize os seus projetos na cloud.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-neutral-700">
+            <label className="mb-1 block text-xs font-medium" style={{ color: "var(--fg-muted)" }}>
               Email
             </label>
             <input
@@ -84,12 +94,13 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="nome@empresa.com"
-              className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm focus:border-neutral-500 focus:outline-none"
+              className="w-full rounded-lg border bg-transparent px-3 py-2 text-sm focus:outline-none"
+              style={{ borderColor: "var(--border)", color: "var(--fg)" }}
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-neutral-700">
+            <label className="mb-1 block text-xs font-medium" style={{ color: "var(--fg-muted)" }}>
               Palavra-passe
             </label>
             <input
@@ -99,17 +110,18 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm focus:border-neutral-500 focus:outline-none"
+              className="w-full rounded-lg border bg-transparent px-3 py-2 text-sm focus:outline-none"
+              style={{ borderColor: "var(--border)", color: "var(--fg)" }}
             />
           </div>
 
           {error && (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+            <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-500">
               {error}
             </p>
           )}
           {message && (
-            <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+            <p className="rounded-lg bg-emerald-500/10 px-3 py-2 text-xs text-emerald-500">
               {message}
             </p>
           )}
@@ -117,7 +129,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-neutral-900 py-2.5 text-sm font-medium text-white transition hover:bg-neutral-800 disabled:opacity-60"
+            className="btn-press btn-brand w-full rounded-xl py-2.5 text-sm font-semibold disabled:opacity-60"
           >
             {loading
               ? "A processar..."
@@ -127,7 +139,7 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="mt-5 text-center text-xs text-neutral-600">
+        <div className="mt-5 text-center text-xs" style={{ color: "var(--fg-muted)" }}>
           {mode === "signin" ? (
             <>
               Ainda não tem conta?{" "}
@@ -138,7 +150,8 @@ export default function LoginPage() {
                   setError(null);
                   setMessage(null);
                 }}
-                className="font-semibold text-neutral-900 underline"
+                className="font-semibold underline"
+                style={{ color: "var(--accent)" }}
               >
                 Registar
               </button>
@@ -153,7 +166,8 @@ export default function LoginPage() {
                   setError(null);
                   setMessage(null);
                 }}
-                className="font-semibold text-neutral-900 underline"
+                className="font-semibold underline"
+                style={{ color: "var(--accent)" }}
               >
                 Entrar
               </button>

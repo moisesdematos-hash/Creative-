@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 
 const DRAFT_STORAGE_KEY = "creative.studio.draft.v1";
@@ -586,13 +587,22 @@ export default function StudioPage() {
   }
 
   return (
-    <div className="flex h-screen flex-col bg-[#f5f5f4] text-neutral-900">
+    <div
+      className="flex h-screen flex-col"
+      style={{ backgroundColor: "var(--bg-subtle)", color: "var(--fg)" }}
+    >
       {/* Top Bar */}
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-neutral-200 bg-white px-4">
+      <header
+        className="flex h-14 shrink-0 items-center justify-between border-b px-4"
+        style={{
+          borderColor: "var(--border)",
+          backgroundColor: "var(--bg-elevated)",
+        }}
+      >
         <div className="flex items-center gap-3">
           <Link
             href="/"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-neutral-900 text-white"
+            className="btn-brand inline-flex h-8 w-8 items-center justify-center rounded-lg"
             title="Voltar ao início"
           >
             <Sparkles className="h-4 w-4" />
@@ -600,15 +610,17 @@ export default function StudioPage() {
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-48 rounded px-2 py-1 text-sm font-semibold text-neutral-900 focus:bg-neutral-100 focus:outline-none sm:w-64"
+            className="w-48 rounded bg-transparent px-2 py-1 text-sm font-semibold focus:outline-none sm:w-64"
+            style={{ color: "var(--fg)" }}
             aria-label="Título do projeto"
           />
-          <span className="hidden text-xs text-neutral-400 sm:inline">
+          <span className="hidden text-xs sm:inline" style={{ color: "var(--fg-subtle)" }}>
             v{versionNumber} · {savedLabel}
           </span>
         </div>
 
         <div className="flex items-center gap-2">
+          <ThemeToggle />
           <button
             type="button"
             onClick={handleUndo}
@@ -674,7 +686,7 @@ export default function StudioPage() {
           <button
             type="button"
             onClick={() => setPresenting(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-800"
+            className="btn-press btn-brand inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold"
           >
             <Play className="h-3.5 w-3.5" />
             Apresentar
@@ -685,7 +697,13 @@ export default function StudioPage() {
       {/* 3-Pane Editor */}
       <div className="flex flex-1 overflow-hidden">
         {/* Left Pane: Slides */}
-        <aside className="hidden w-56 shrink-0 flex-col border-r border-neutral-200 bg-white p-3 md:flex">
+        <aside
+          className="hidden w-56 shrink-0 flex-col border-r p-3 md:flex"
+          style={{
+            borderColor: "var(--border)",
+            backgroundColor: "var(--bg-elevated)",
+          }}
+        >
           <div className="mb-3 flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
               Cartões ({cards.length})
@@ -882,7 +900,13 @@ export default function StudioPage() {
         </main>
 
         {/* Right Pane: Properties */}
-        <aside className="hidden w-64 shrink-0 overflow-y-auto border-l border-neutral-200 bg-white p-4 lg:block">
+        <aside
+          className="hidden w-64 shrink-0 overflow-y-auto border-l p-4 lg:block"
+          style={{
+            borderColor: "var(--border)",
+            backgroundColor: "var(--bg-elevated)",
+          }}
+        >
           <div className="space-y-6">
             <div>
               <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-500">
@@ -900,7 +924,7 @@ export default function StudioPage() {
                 <button
                   type="submit"
                   disabled={agentLoading}
-                  className="w-full rounded-lg bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-neutral-800 disabled:opacity-60"
+                  className="btn-press btn-brand w-full rounded-xl px-3 py-1.5 text-xs font-semibold disabled:opacity-60"
                 >
                   {agentLoading ? "A editar com IA..." : "Aplicar alteração"}
                 </button>
