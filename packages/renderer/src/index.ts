@@ -1,6 +1,8 @@
 import type { Card } from "@creative/core-schema";
 import { getThemeBySlug, themeToCssVariables } from "@creative/design-system";
 
+export * from "./validator.js";
+
 export function escapeHtml(input: string): string {
   return input
     .replaceAll("&", "&amp;")

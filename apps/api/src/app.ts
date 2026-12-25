@@ -5,11 +5,15 @@ import {
   runGenerationPipeline,
 } from "@creative/ai-orchestrator";
 import {
+  cardSchema,
   createProjectInputSchema,
   createWorkspaceInputSchema,
   projectTypeSchema,
+  publicationVisibilitySchema,
   uuidSchema,
 } from "@creative/core-schema";
+import { validateProjectForExport } from "@creative/renderer";
+import { exportPresentationToPptxBuffer } from "@creative/renderer/pptx";
 import {
   parseStructuredText,
   prepareExternalUrlImport,
@@ -50,6 +54,31 @@ const importParseSchema = z.object({
   sourceLabel: z.string().trim().min(1).max(120).default("import.md"),
   targetType: z.enum(["presentation", "document"]).optional(),
 });
+
+const exportRequestSchema = z.object({
+  title: z.string().trim().min(1).max(160),
+  themeSlug: z.string().trim().min(1).max(60).default("minimalista"),
+  cards: z.array(cardSchema).min(0).max(80),
+});
+
+const createPublicationSchema = z.object({
+  workspaceId: uuidSchema,
+  projectId: uuidSchema,
+  publishedVersionId: uuidSchema.optional(),
+  title: z.string().trim().min(2).max(120),
+  visibility: publicationVisibilitySchema.default("unlisted_link"),
+});
+
+function createPublicationSlug(title: string): string {
+  const base = title
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40) || "creative";
+  return `${base}-${randomUUID().slice(0, 8)}`;
+}
 
 export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
   const app = Fastify({
@@ -175,6 +204,122 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
 
     return { document, cards };
   });
+
+  app.post("/api/v1/export/validate", async (request, reply) => {
+    const parsed = exportRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: "validation_error",
+        issues: parsed.error.flatten(),
+      });
+    }
+    const report = validateProjectForExport(parsed.data);
+    return { report };
+  });
+
+  app.post("/api/v1/export/pptx", async (request, reply) => {
+    const parsed = exportRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: "validation_error",
+        issues: parsed.error.flatten(),
+      });
+    }
+    const report = validateProjectForExport(parsed.data);
+    if (!report.valid) {
+      return reply.code(422).send({
+        error: "export_validation_failed",
+        report,
+      });
+    }
+    const buffer = await exportPresentationToPptxBuffer(parsed.data);
+    const filename =
+      parsed.data.title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || "creative";
+
+    return reply
+      .header(
+        "Content-Type",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+      )
+      .header("Content-Disposition", `attachment; filename="${filename}.pptx"`)
+      .send(buffer);
+  });
+
+  app.post(
+    "/api/v1/publications",
+    {
+      preHandler: async (req, reply) => requireAuth(req, reply, env),
+    },
+    async (request, reply) => {
+      const ctx = request.authContext!;
+      const parsed = createPublicationSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: "validation_error",
+          issues: parsed.error.flatten(),
+        });
+      }
+
+      const slug = createPublicationSlug(parsed.data.title);
+      const { data, error } = await ctx.supabase
+        .from("publications")
+        .insert({
+          workspace_id: parsed.data.workspaceId,
+          project_id: parsed.data.projectId,
+          published_version_id: parsed.data.publishedVersionId ?? null,
+          slug,
+          visibility: parsed.data.visibility,
+        })
+        .select("id, slug, visibility, view_count, revoked_at, created_at")
+        .single();
+
+      if (error) {
+        app.log.error({ err: error, userId: ctx.userId }, "Failed to publish project");
+        const status = error.code === "42501" ? 403 : 500;
+        return reply.code(status).send({ error: "publication_create_failed" });
+      }
+
+      app.log.info(
+        buildAuditEvent({
+          workspaceId: parsed.data.workspaceId,
+          userId: ctx.userId,
+          action: "publication.created",
+          resourceType: "publication",
+          resourceId: data.id,
+          metadata: { slug: data.slug, visibility: data.visibility },
+        }),
+        "audit"
+      );
+
+      return reply.code(201).send({ publication: data });
+    }
+  );
+
+  app.post(
+    "/api/v1/publications/:slug/revoke",
+    {
+      preHandler: async (req, reply) => requireAuth(req, reply, env),
+    },
+    async (request, reply) => {
+      const ctx = request.authContext!;
+      const params = request.params as { slug: string };
+      const { data, error } = await ctx.supabase
+        .from("publications")
+        .update({ revoked_at: new Date().toISOString() })
+        .eq("slug", params.slug)
+        .select("id, slug, revoked_at")
+        .single();
+
+      if (error || !data) {
+        return reply.code(404).send({ error: "publication_not_found" });
+      }
+
+      return { publication: data };
+    }
+  );
 
   app.post(
     "/api/v1/projects/generate",

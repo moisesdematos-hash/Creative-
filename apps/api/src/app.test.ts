@@ -85,4 +85,57 @@ describe("creative-api", () => {
     expect(ssrf.statusCode).toBe(400);
     await app.close();
   });
+
+  it("validates export payload and returns a binary PPTX file", async () => {
+    const app = await buildApp(testEnv);
+    const payload = {
+      title: "Deck Executivo",
+      themeSlug: "corporativo",
+      cards: [
+        {
+          id: "550e8400-e29b-41d4-a716-446655440000",
+          projectId: "550e8400-e29b-41d4-a716-446655440001",
+          orderIndex: 0,
+          cardType: "cover",
+          layoutId: "hero-centered",
+          semanticContent: {
+            title: "Deck Executivo",
+            subtitle: "Resultados 2026",
+          },
+          styleOverrides: {},
+          schemaVersion: 1,
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+    };
+
+    const valRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/export/validate",
+      payload,
+    });
+    expect(valRes.statusCode).toBe(200);
+    expect(valRes.json().report.valid).toBe(true);
+
+    const pptxRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/export/pptx",
+      payload,
+    });
+    expect(pptxRes.statusCode).toBe(200);
+    expect(pptxRes.headers["content-type"]).toContain("presentationml");
+    expect(pptxRes.rawPayload.subarray(0, 2).toString("ascii")).toBe("PK");
+
+    const pubUnauth = await app.inject({
+      method: "POST",
+      url: "/api/v1/publications",
+      payload: {
+        workspaceId: "550e8400-e29b-41d4-a716-446655440000",
+        projectId: "550e8400-e29b-41d4-a716-446655440001",
+        title: "Publicação Teste",
+      },
+    });
+    expect(pubUnauth.statusCode).toBe(401);
+    await app.close();
+  });
 });

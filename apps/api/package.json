@@ -16,6 +16,7 @@
     "@creative/ai-orchestrator": "workspace:*",
     "@creative/core-schema": "workspace:*",
     "@creative/import-engine": "workspace:*",
+    "@creative/renderer": "workspace:*",
     "@creative/security": "workspace:*",
     "@fastify/cors": "11.0.1",
     "@fastify/helmet": "13.0.1",
