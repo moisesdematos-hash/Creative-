@@ -6,6 +6,11 @@ const testEnv = {
   API_HOST: "127.0.0.1",
   API_CORS_ORIGIN: "http://localhost:3000",
   LOG_LEVEL: "error" as const,
+  GROQ_MODEL: "llama-3.3-70b-versatile",
+  GEMINI_MODEL: "gemini-2.5-flash",
+  OPENROUTER_MODEL: "openrouter/auto",
+  AI_PROVIDER_ORDER: "groq,gemini,openrouter,mock",
+  AI_DAILY_BUDGET_USD: 1,
 };
 
 describe("creative-api", () => {

@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 
+export * from "./providers.js";
+
 export type ModelTier = "economy" | "reasoning";
 
 export interface AiCompletionRequest {

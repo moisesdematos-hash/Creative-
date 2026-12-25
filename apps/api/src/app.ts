@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { AiGateway, BudgetExceededError, MockAiProvider } from "@creative/ai-gateway";
+import {
+  AiGateway,
+  BudgetExceededError,
+  createConfiguredProviders,
+  DailyBudgetGuard,
+} from "@creative/ai-gateway";
 import {
   interpretCreativePrompt,
   runGenerationPipeline,
@@ -91,11 +96,27 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
     bodyLimit: 2 * 1024 * 1024,
   });
 
+  const providers = createConfiguredProviders({
+    groqApiKey: env.GROQ_API_KEY,
+    groqModel: env.GROQ_MODEL,
+    geminiApiKey: env.GEMINI_API_KEY,
+    geminiModel: env.GEMINI_MODEL,
+    openRouterApiKey: env.OPENROUTER_API_KEY,
+    openRouterModel: env.OPENROUTER_MODEL,
+    providerOrder: env.AI_PROVIDER_ORDER,
+  });
+
+  const dailyBudget = new DailyBudgetGuard(env.AI_DAILY_BUDGET_USD);
+
   const aiGateway = new AiGateway({
-    providers: [new MockAiProvider()],
+    providers,
     maxRetriesPerProvider: 1,
     onUsage: (usage) => {
-      app.log.info({ aiUsage: usage }, "ai_usage");
+      dailyBudget.recordSpend(usage.estimatedCostUsd);
+      app.log.info(
+        { aiUsage: usage, dailySpentUsd: dailyBudget.getSpentUsd() },
+        "ai_usage"
+      );
     },
   });
 
@@ -120,7 +141,8 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
       status: "ok",
       service: "creative-api",
       version: "0.2.0",
-      aiMode: "mock-local",
+      aiMode: providers[0]?.name ?? "mock-local",
+      aiProviders: providers.map((p) => p.name),
       timestamp: new Date().toISOString(),
     };
   });
