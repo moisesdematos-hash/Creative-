@@ -88,9 +88,49 @@ export default function HomePage() {
   const [loading, setLoading] = useState(false);
   const [importing, setImporting] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [ebookUrl, setEbookUrl] = useState("");
+  const [creatingEbook, setCreatingEbook] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [plan, setPlan] = useState<CreativePlanPreview | null>(null);
   const [selectedThemeSlug, setSelectedThemeSlug] = useState<string>("minimalista");
+
+  async function handleUrlToEbook(e: React.FormEvent) {
+    e.preventDefault();
+    if (!ebookUrl.trim() || creatingEbook) return;
+    setCreatingEbook(true);
+    setNotice(null);
+    try {
+      const apiBase =
+        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+      const res = await fetch(`${apiBase}/api/v1/import/url-to-ebook`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          url: ebookUrl.trim(),
+          themeSlug: "editorial",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message ?? "Não foi possível criar e-book a partir deste URL.");
+      }
+      window.localStorage.setItem(
+        "creative.studio.draft.v1",
+        JSON.stringify({
+          title: data.title,
+          themeSlug: data.themeSlug,
+          cards: data.cards,
+        })
+      );
+      router.push("/studio");
+    } catch (err) {
+      setNotice(
+        err instanceof Error ? err.message : "Erro ao processar YouTube ou página web."
+      );
+    } finally {
+      setCreatingEbook(false);
+    }
+  }
 
   async function handleFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -394,6 +434,37 @@ export default function HomePage() {
                 Planear
               </button>
             </div>
+          </form>
+
+          {/* YouTube / Web Page → E-book */}
+          <form
+            onSubmit={(e) => void handleUrlToEbook(e)}
+            className="surface-card mt-3 flex flex-col gap-2 rounded-2xl p-2.5 sm:flex-row sm:items-center"
+          >
+            <div className="flex flex-1 items-center gap-2 px-2">
+              <Globe className="h-4 w-4 shrink-0" style={{ color: "var(--accent)" }} />
+              <input
+                type="url"
+                value={ebookUrl}
+                onChange={(e) => setEbookUrl(e.target.value)}
+                placeholder="Cola um link do YouTube ou página web para criar um e-book..."
+                className="w-full bg-transparent text-xs focus:outline-none sm:text-sm"
+                style={{ color: "var(--fg)" }}
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={creatingEbook || !ebookUrl.trim()}
+              className="btn-press inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold disabled:opacity-50"
+              style={{
+                borderColor: "var(--accent-soft-border)",
+                backgroundColor: "var(--accent-soft)",
+                color: "var(--accent-soft-fg)",
+              }}
+            >
+              {creatingEbook && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {creatingEbook ? "A criar e-book..." : "Gerar E-book →"}
+            </button>
           </form>
 
           {notice && (

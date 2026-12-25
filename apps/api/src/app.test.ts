@@ -275,4 +275,15 @@ describe("creative-api", () => {
     expect(res.json().imageUrl).toMatch(/^data:image\/svg\+xml;base64,/);
     await app.close();
   });
+
+  it("blocks SSRF private URLs on POST /api/v1/import/url-to-ebook", async () => {
+    const app = await buildApp(testEnv);
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/import/url-to-ebook",
+      payload: { url: "http://127.0.0.1:4000/health" },
+    });
+    expect(res.statusCode).toBe(400);
+    await app.close();
+  });
 });
