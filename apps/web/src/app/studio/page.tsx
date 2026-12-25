@@ -144,6 +144,9 @@ export default function StudioPage() {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [previewRichText, setPreviewRichText] = useState(false);
+  const [pngPreset, setPngPreset] = useState<
+    "slide-16x9" | "instagram-portrait" | "instagram-square" | "instagram-story" | "linkedin-carousel"
+  >("instagram-portrait");
 
   // Load draft handed off from Home or previous session
   useEffect(() => {
@@ -589,8 +592,9 @@ export default function StudioPage() {
     }
   }
 
-  async function handleExportPng(format: "presentation" | "social") {
+  async function handleExportPng() {
     try {
+      const isSlide = pngPreset === "slide-16x9";
       const apiBase =
         process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
       const res = await fetch(`${apiBase}/api/v1/export/png`, {
@@ -599,9 +603,9 @@ export default function StudioPage() {
         body: JSON.stringify({
           title,
           themeSlug,
-          cards: format === "social" ? [activeCard] : [activeCard],
-          format,
-          socialPresetId: "instagram-portrait",
+          cards: [activeCard],
+          format: isSlide ? "presentation" : "social",
+          socialPresetId: isSlide ? "instagram-portrait" : pngPreset,
         }),
       });
       if (!res.ok) throw new Error("Erro ao exportar PNG.");
@@ -609,7 +613,7 @@ export default function StudioPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "creative"}-${format === "social" ? "ig-4x5" : "slide"}.png`;
+      a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "creative"}-${pngPreset}.png`;
       a.click();
       URL.revokeObjectURL(url);
       setSavedLabel("PNG exportado");
@@ -1342,18 +1346,39 @@ export default function StudioPage() {
                 >
                   Social HTML
                 </button>
-                <button
-                  type="button"
-                  onClick={() => void handleExportPng("social")}
-                  className="btn-press col-span-2 rounded-lg border px-2 py-1.5 text-[11px] font-semibold"
-                  style={{
-                    borderColor: "var(--accent-soft-border)",
-                    backgroundColor: "var(--accent-soft)",
-                    color: "var(--accent-soft-fg)",
-                  }}
-                >
-                  PNG Instagram (1080×1350)
-                </button>
+                <div className="col-span-2 mt-1 space-y-1.5">
+                  <select
+                    value={pngPreset}
+                    onChange={(e) =>
+                      setPngPreset(e.target.value as typeof pngPreset)
+                    }
+                    className="w-full rounded-lg border px-2 py-1.5 text-[11px] focus:outline-none"
+                    style={{
+                      borderColor: "var(--border)",
+                      backgroundColor: "var(--bg-elevated)",
+                      color: "var(--fg)",
+                    }}
+                    aria-label="Formato de exportação PNG"
+                  >
+                    <option value="slide-16x9">Slide 16:9 (1280×720)</option>
+                    <option value="instagram-portrait">Instagram 4:5 (1080×1350)</option>
+                    <option value="instagram-square">Quadrado 1:1 (1080×1080)</option>
+                    <option value="instagram-story">Stories / Reels / TikTok 9:16</option>
+                    <option value="linkedin-carousel">LinkedIn 4:5 (1080×1350)</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => void handleExportPng()}
+                    className="btn-press w-full rounded-lg border px-2 py-1.5 text-[11px] font-semibold"
+                    style={{
+                      borderColor: "var(--accent-soft-border)",
+                      backgroundColor: "var(--accent-soft)",
+                      color: "var(--accent-soft-fg)",
+                    }}
+                  >
+                    Exportar PNG
+                  </button>
+                </div>
               </div>
             </div>
 
