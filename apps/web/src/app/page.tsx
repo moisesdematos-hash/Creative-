@@ -23,6 +23,7 @@ import {
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { TemplateGallery, type StarterTemplate } from "@/components/template-gallery";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 interface PlanOutlineItem {
@@ -173,6 +174,18 @@ export default function HomePage() {
     } finally {
       setGenerating(false);
     }
+  }
+
+  function openTemplate(tpl: StarterTemplate) {
+    window.localStorage.setItem(
+      "creative.studio.draft.v1",
+      JSON.stringify({
+        title: tpl.title,
+        themeSlug: tpl.themeSlug,
+        cards: tpl.cards,
+      })
+    );
+    router.push("/studio");
   }
 
   function openInStudio() {
@@ -526,6 +539,8 @@ export default function HomePage() {
               );
             })}
           </div>
+
+          <TemplateGallery onSelect={openTemplate} />
         </div>
       </main>
     </div>
