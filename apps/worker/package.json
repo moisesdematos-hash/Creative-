@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@creative/core-schema": "workspace:*",
+    "bullmq": "^6.9.1",
     "pino": "9.7.0"
   },
   "devDependencies": {

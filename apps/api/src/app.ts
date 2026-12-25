@@ -6,6 +6,8 @@ import {
   DailyBudgetGuard,
 } from "@creative/ai-gateway";
 import {
+  applyDesignAgentInstruction,
+  assertPatchWithinScope,
   interpretCreativePrompt,
   runGenerationPipeline,
 } from "@creative/ai-orchestrator";
@@ -18,8 +20,16 @@ import {
   publicationVisibilitySchema,
   uuidSchema,
 } from "@creative/core-schema";
-import { validateProjectForExport } from "@creative/renderer";
+import {
+  renderDocumentHtml,
+  renderFlowDiagramSvg,
+  renderPresentationHtml,
+  renderSocialCarouselHtml,
+  renderWebsiteHtml,
+  validateProjectForExport,
+} from "@creative/renderer";
 import { exportPresentationToPptxBuffer } from "@creative/renderer/pptx";
+import { extractTextFromUploadedFile } from "./file-extract.js";
 import {
   parseStructuredText,
   prepareExternalUrlImport,
@@ -48,6 +58,14 @@ const generateDraftSchema = z.object({
   themeSlug: z.string().trim().min(1).max(60).optional(),
 });
 
+const studioAgentEditSchema = z.object({
+  instruction: z.string().trim().min(2).max(1000),
+  cards: z.array(cardSchema).min(1).max(80),
+  themeSlug: z.string().trim().min(1).max(60),
+  selectedCardId: uuidSchema.optional(),
+  currentVersion: z.number().int().min(1).default(1),
+});
+
 const generateRequestSchema = z.object({
   workspaceId: uuidSchema,
   projectId: uuidSchema.optional(),
@@ -71,6 +89,32 @@ const exportRequestSchema = z.object({
   title: z.string().trim().min(1).max(160),
   themeSlug: z.string().trim().min(1).max(60).default("minimalista"),
   cards: z.array(cardSchema).min(0).max(80),
+  format: z.enum(["presentation", "document", "website", "social"]).default("presentation"),
+  socialPresetId: z
+    .enum(["instagram-portrait", "instagram-square", "instagram-story", "linkedin-carousel"])
+    .default("instagram-portrait"),
+});
+
+const importFileSchema = z.object({
+  filename: z.string().trim().min(1).max(180),
+  mimeType: z.string().trim().min(1).max(120),
+  dataBase64: z.string().min(4).max(36_000_000),
+  targetType: z.enum(["presentation", "document"]).default("presentation"),
+});
+
+const exportSvgSchema = z.object({
+  title: z.string().trim().min(1).max(160),
+  themeSlug: z.string().trim().min(1).max(60).default("minimalista"),
+  nodes: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(60),
+        label: z.string().min(1).max(80),
+        description: z.string().max(120).optional(),
+      })
+    )
+    .min(1)
+    .max(12),
 });
 
 const createPublicationSchema = z.object({
@@ -99,7 +143,7 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
       redact: ["req.headers.authorization", "req.headers.cookie"],
     },
     trustProxy: true,
-    bodyLimit: 2 * 1024 * 1024,
+    bodyLimit: 38 * 1024 * 1024,
   });
 
   const providers = createConfiguredProviders({
@@ -284,6 +328,107 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
     };
   });
 
+  app.post("/api/v1/studio/agent-edit", async (request, reply) => {
+    const parsed = studioAgentEditSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: "validation_error",
+        issues: parsed.error.flatten(),
+      });
+    }
+
+    const { instruction, cards, themeSlug, selectedCardId, currentVersion } = parsed.data;
+    const basePatch = applyDesignAgentInstruction({
+      instruction,
+      cards,
+      themeSlug,
+      selectedCardId,
+      currentVersion,
+    });
+
+    const targetCard =
+      cards.find((c) => c.id === selectedCardId) ?? cards[0]!;
+    let provider = "deterministic-local";
+    let model = "design-agent-rules";
+    let finalCards = basePatch.cards;
+    let summary = basePatch.summary;
+    const affectedCardIds = new Set(basePatch.affectedCardIds);
+
+    // If the instruction looks like a creative rewrite/expansion, invoke live Groq/Gemini safely
+    const wantsCreativeRewrite =
+      /\b(reescreve|expande|melhora|traduz|adapta|torna|explica|adiciona|muda\s+o\s+tom|profissional|persuasivo|simples|curto|resumo)\b/i.test(
+        instruction
+      );
+
+    if (wantsCreativeRewrite && dailyBudget.canSpend(0.01)) {
+      try {
+        const baseTarget = basePatch.cards.find((c) => c.id === targetCard.id) ?? targetCard;
+        const completion = await aiGateway.complete({
+          tier: "economy",
+          task: "studio_agent_edit",
+          temperature: 0.4,
+          maxOutputTokens: 700,
+          systemPrompt:
+            "És um designer editorial sénior do CREATIVE. Edita APENAS o cartão fornecido seguindo a instrução. Devolve APENAS JSON válido (sem markdown): {\"title\":\"...\",\"subtitle\":\"...\",\"bullets\":[\"...\"]}. Mantém português natural, conciso e nunca inventes estatísticas falsas.",
+          userPrompt: `Instrução: ${instruction}\nCartão atual:\n${JSON.stringify({
+            cardType: baseTarget.cardType,
+            layoutId: baseTarget.layoutId,
+            title: baseTarget.semanticContent.title,
+            subtitle: baseTarget.semanticContent.subtitle,
+            bullets: baseTarget.semanticContent.bullets,
+          })}`,
+        });
+
+        const cleaned = completion.text
+          .replace(/^```(?:json)?\s*/i, "")
+          .replace(/\s*```$/i, "")
+          .trim();
+        const edited = JSON.parse(cleaned) as {
+          title?: string;
+          subtitle?: string;
+          bullets?: string[];
+        };
+
+        const candidateCards = basePatch.cards.map((c) => {
+          if (c.id !== targetCard.id) return c;
+          return {
+            ...c,
+            semanticContent: {
+              ...c.semanticContent,
+              title: typeof edited.title === "string" && edited.title.trim() ? edited.title.trim().slice(0, 140) : c.semanticContent.title,
+              subtitle: typeof edited.subtitle === "string" ? edited.subtitle.trim().slice(0, 260) : c.semanticContent.subtitle,
+              bullets: Array.isArray(edited.bullets)
+                ? edited.bullets.slice(0, 6).map((b) => String(b).slice(0, 220))
+                : c.semanticContent.bullets,
+            },
+            updatedAt: new Date().toISOString(),
+          };
+        });
+
+        // Hard scope guard ensures no other card was modified
+        assertPatchWithinScope(cards, candidateCards, new Set([targetCard.id]));
+        finalCards = candidateCards;
+        affectedCardIds.add(targetCard.id);
+        provider = completion.provider;
+        model = completion.model;
+        summary = `Cartão editado por ${provider} (${model})`;
+      } catch (err) {
+        app.log.warn({ err }, "Live studio agent edit fell back to deterministic patch");
+      }
+    }
+
+    return {
+      summary,
+      provider,
+      model,
+      newThemeSlug: basePatch.newThemeSlug,
+      cards: finalCards,
+      affectedCardIds: [...affectedCardIds],
+      newVersion: basePatch.newVersion,
+      dailySpentUsd: dailyBudget.getSpentUsd(),
+    };
+  });
+
   app.post("/api/v1/import/parse", async (request, reply) => {
     const parsed = importParseSchema.safeParse(request.body);
     if (!parsed.success) {
@@ -329,6 +474,90 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
       : undefined;
 
     return { document, cards };
+  });
+
+  app.post("/api/v1/import/file", async (request, reply) => {
+    const parsed = importFileSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: "validation_error",
+        issues: parsed.error.flatten(),
+      });
+    }
+
+    try {
+      const extracted = await extractTextFromUploadedFile(parsed.data);
+      const document = parseStructuredText({
+        content: extracted.text,
+        sourceType: extracted.sourceType,
+        sourceLabel: extracted.filename,
+        fallbackTitle: extracted.filename.replace(/\.[^.]+$/, ""),
+      });
+
+      const cards = transformDocumentToCards({
+        projectId: randomUUID(),
+        document,
+        targetType: parsed.data.targetType,
+      });
+
+      return { document, cards };
+    } catch (err) {
+      return reply.code(400).send({
+        error: "file_import_failed",
+        message: err instanceof Error ? err.message : "Erro ao importar ficheiro.",
+      });
+    }
+  });
+
+  app.post("/api/v1/export/html", async (request, reply) => {
+    const parsed = exportRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: "validation_error",
+        issues: parsed.error.flatten(),
+      });
+    }
+
+    let html: string;
+    if (parsed.data.format === "document") {
+      html = renderDocumentHtml(parsed.data);
+    } else if (parsed.data.format === "website") {
+      html = renderWebsiteHtml(parsed.data);
+    } else if (parsed.data.format === "social") {
+      html = renderSocialCarouselHtml({
+        ...parsed.data,
+        presetId: parsed.data.socialPresetId,
+      });
+    } else {
+      html = renderPresentationHtml(parsed.data);
+    }
+
+    const filename =
+      parsed.data.title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || "creative";
+
+    return reply
+      .header("Content-Type", "text/html; charset=utf-8")
+      .header("Content-Disposition", `attachment; filename="${filename}.html"`)
+      .send(html);
+  });
+
+  app.post("/api/v1/export/svg", async (request, reply) => {
+    const parsed = exportSvgSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: "validation_error",
+        issues: parsed.error.flatten(),
+      });
+    }
+
+    const svg = renderFlowDiagramSvg(parsed.data);
+    return reply
+      .header("Content-Type", "image/svg+xml; charset=utf-8")
+      .header("Content-Disposition", 'attachment; filename="creative-diagram.svg"')
+      .send(svg);
   });
 
   app.post("/api/v1/export/validate", async (request, reply) => {

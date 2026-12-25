@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 interface PlanOutlineItem {
   index: number;
@@ -81,12 +81,62 @@ const NAV_ITEMS = [
 
 export default function HomePage() {
   const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [prompt, setPrompt] = useState("");
   const [loading, setLoading] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [plan, setPlan] = useState<CreativePlanPreview | null>(null);
   const [selectedThemeSlug, setSelectedThemeSlug] = useState<string>("minimalista");
+
+  async function handleFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImporting(true);
+    setNotice(null);
+    try {
+      const buf = await file.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let binary = "";
+      for (let i = 0; i < bytes.byteLength; i++) {
+        binary += String.fromCharCode(bytes[i]!);
+      }
+      const dataBase64 = btoa(binary);
+      const apiBase =
+        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+      const res = await fetch(`${apiBase}/api/v1/import/file`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filename: file.name,
+          mimeType: file.type || "text/plain",
+          dataBase64,
+          targetType: "presentation",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message ?? "Falha ao importar ficheiro.");
+      }
+      window.localStorage.setItem(
+        "creative.studio.draft.v1",
+        JSON.stringify({
+          title: data.document.title,
+          themeSlug: selectedThemeSlug,
+          cards: data.cards,
+        })
+      );
+      router.push("/studio");
+    } catch (err) {
+      setNotice(
+        err instanceof Error ? err.message : "Erro ao importar ficheiro."
+      );
+    } finally {
+      setImporting(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
 
   async function generateWithAi() {
     if (!plan || generating) return;
@@ -263,17 +313,25 @@ export default function HomePage() {
               className="w-full resize-none border-0 bg-transparent px-2 py-2 text-base text-neutral-900 placeholder:text-neutral-400 focus:outline-none"
             />
             <div className="flex items-center justify-between border-t border-neutral-100 pt-3">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".pdf,.docx,.pptx,.txt,.md,application/pdf,text/plain,text/markdown"
+                onChange={(e) => void handleFileSelected(e)}
+                className="hidden"
+              />
               <button
                 type="button"
-                onClick={() =>
-                  setNotice(
-                    "Importação de PDF, DOCX, PPTX e URLs será ligada na FASE 5."
-                  )
-                }
-                className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900"
+                disabled={importing}
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900 disabled:opacity-60"
               >
-                <Upload className="h-4 w-4" />
-                Importar material
+                {importing ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Upload className="h-4 w-4" />
+                )}
+                {importing ? "A importar..." : "Importar material"}
               </button>
 
               <button

@@ -22,6 +22,7 @@ import {
   Copy,
   Download,
   FileDown,
+  ImagePlus,
   Play,
   Plus,
   Redo2,
@@ -124,6 +125,7 @@ export default function StudioPage() {
   const [savedLabel, setSavedLabel] = useState("Guardado");
   const [versionNumber, setVersionNumber] = useState(1);
   const [agentInput, setAgentInput] = useState("");
+  const [agentLoading, setAgentLoading] = useState(false);
   const [agentMessage, setAgentMessage] = useState<string | null>(null);
   const [cloudSaving, setCloudSaving] = useState(false);
   const [exportingPptx, setExportingPptx] = useState(false);
@@ -353,25 +355,141 @@ export default function StudioPage() {
     setSelectedIndex(target);
   }
 
-  function handleAgentSubmit(e: React.FormEvent) {
+  async function handleAgentSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!agentInput.trim()) return;
-    const result = applyDesignAgentInstruction({
-      instruction: agentInput.trim(),
-      cards,
-      themeSlug,
-      selectedCardId: activeCard.id,
-      currentVersion: versionNumber,
+    if (!agentInput.trim() || agentLoading) return;
+    const instruction = agentInput.trim();
+    setAgentLoading(true);
+    setAgentMessage(null);
+
+    try {
+      const apiBase =
+        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+      const res = await fetch(`${apiBase}/api/v1/studio/agent-edit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          instruction,
+          cards,
+          themeSlug,
+          selectedCardId: activeCard.id,
+          currentVersion: versionNumber,
+        }),
+      });
+      if (!res.ok) throw new Error("API indisponível");
+      const result = await res.json();
+      if (result.newThemeSlug && result.newThemeSlug !== themeSlug) {
+        setThemeSlug(result.newThemeSlug);
+      }
+      if (Array.isArray(result.affectedCardIds) && result.affectedCardIds.length > 0) {
+        commitCards(result.cards);
+      }
+      setVersionNumber(result.newVersion);
+      setAgentMessage(`v${result.newVersion}: ${result.summary}`);
+    } catch {
+      const fallback = applyDesignAgentInstruction({
+        instruction,
+        cards,
+        themeSlug,
+        selectedCardId: activeCard.id,
+        currentVersion: versionNumber,
+      });
+      if (fallback.newThemeSlug !== themeSlug) {
+        setThemeSlug(fallback.newThemeSlug);
+      }
+      if (fallback.affectedCardIds.length > 0) {
+        commitCards(fallback.cards);
+      }
+      setVersionNumber(fallback.newVersion);
+      setAgentMessage(`v${fallback.newVersion}: ${fallback.summary} (local)`);
+    } finally {
+      setAgentInput("");
+      setAgentLoading(false);
+    }
+  }
+
+  async function handleCardImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/") || file.size > 4 * 1024 * 1024) {
+      setAgentMessage("Use uma imagem (PNG/JPG/WebP) até 4 MB.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = typeof reader.result === "string" ? reader.result : "";
+      if (!dataUrl) return;
+      let imageUrl = dataUrl;
+
+      // Upload to Supabase Storage bucket if user is signed in
+      try {
+        const supabase = createSupabaseBrowserClient();
+        if (supabase) {
+          const { data: userData } = await supabase.auth.getUser();
+          if (userData.user) {
+            const path = `${userData.user.id}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+            const { error } = await supabase.storage
+              .from("creative-assets")
+              .upload(path, file, { upsert: true });
+            if (!error) {
+              const { data: signed } = await supabase.storage
+                .from("creative-assets")
+                .createSignedUrl(path, 60 * 60 * 24 * 7);
+              if (signed?.signedUrl) imageUrl = signed.signedUrl;
+            }
+          }
+        }
+      } catch {
+        // Fallback to local data URL seamlessly
+      }
+
+      const next = cards.map((c) =>
+        c.id === activeCard.id
+          ? {
+              ...c,
+              styleOverrides: { ...c.styleOverrides, imageUrl },
+              updatedAt: new Date().toISOString(),
+            }
+          : c
+      );
+      commitCards(next);
+      setAgentMessage("Imagem adicionada ao cartão.");
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleRemoveCardImage() {
+    const next = cards.map((c) => {
+      if (c.id !== activeCard.id) return c;
+      const overrides = { ...c.styleOverrides };
+      delete overrides.imageUrl;
+      return { ...c, styleOverrides: overrides, updatedAt: new Date().toISOString() };
     });
-    if (result.newThemeSlug !== themeSlug) {
-      setThemeSlug(result.newThemeSlug);
+    commitCards(next);
+  }
+
+  async function handleExportFormat(format: "document" | "website" | "social") {
+    try {
+      const apiBase =
+        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+      const res = await fetch(`${apiBase}/api/v1/export/html`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, themeSlug, cards, format }),
+      });
+      if (!res.ok) throw new Error("Erro ao exportar.");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "creative"}-${format}.html`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setSavedLabel(`${format.toUpperCase()} exportado`);
+    } catch {
+      setSavedLabel("Erro exportação");
     }
-    if (result.affectedCardIds.length > 0) {
-      commitCards(result.cards);
-    }
-    setVersionNumber(result.newVersion);
-    setAgentMessage(`v${result.newVersion}: ${result.summary}`);
-    setAgentInput("");
   }
 
   if (presenting) {
@@ -691,6 +809,16 @@ export default function StudioPage() {
                 }}
               />
 
+              {typeof activeCard.styleOverrides?.imageUrl === "string" && (
+                <div className="mt-4 overflow-hidden rounded-xl border border-neutral-500/20">
+                  <img
+                    src={activeCard.styleOverrides.imageUrl}
+                    alt={activeCard.semanticContent.title ?? "Imagem do cartão"}
+                    className="max-h-56 w-full object-cover"
+                  />
+                </div>
+              )}
+
               <div
                 className={`mt-5 grid gap-3 ${
                   activeCard.layoutId === "two-column-compare"
@@ -771,9 +899,10 @@ export default function StudioPage() {
                 />
                 <button
                   type="submit"
-                  className="w-full rounded-lg bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-neutral-800"
+                  disabled={agentLoading}
+                  className="w-full rounded-lg bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-neutral-800 disabled:opacity-60"
                 >
-                  Aplicar alteração
+                  {agentLoading ? "A editar com IA..." : "Aplicar alteração"}
                 </button>
               </form>
               {agentMessage && (
@@ -781,6 +910,60 @@ export default function StudioPage() {
                   {agentMessage}
                 </p>
               )}
+            </div>
+
+            <div>
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                Imagem do cartão
+              </h3>
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-neutral-300 px-3 py-2 text-xs font-medium text-neutral-700 transition hover:border-neutral-500 hover:bg-neutral-50">
+                <ImagePlus className="h-3.5 w-3.5" />
+                Carregar imagem
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => void handleCardImageUpload(e)}
+                  className="hidden"
+                />
+              </label>
+              {typeof activeCard.styleOverrides?.imageUrl === "string" && (
+                <button
+                  type="button"
+                  onClick={handleRemoveCardImage}
+                  className="mt-1.5 w-full rounded-lg px-2 py-1 text-[11px] font-medium text-red-600 hover:bg-red-50"
+                >
+                  Remover imagem
+                </button>
+              )}
+            </div>
+
+            <div>
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                Outros formatos
+              </h3>
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void handleExportFormat("document")}
+                  className="rounded-lg border border-neutral-200 px-2 py-1.5 text-[11px] font-medium text-neutral-700 hover:bg-neutral-50"
+                >
+                  A4 Doc
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleExportFormat("website")}
+                  className="rounded-lg border border-neutral-200 px-2 py-1.5 text-[11px] font-medium text-neutral-700 hover:bg-neutral-50"
+                >
+                  Site
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleExportFormat("social")}
+                  className="rounded-lg border border-neutral-200 px-2 py-1.5 text-[11px] font-medium text-neutral-700 hover:bg-neutral-50"
+                >
+                  Social
+                </button>
+              </div>
             </div>
 
             <div>
