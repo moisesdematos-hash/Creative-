@@ -1,7 +1,23 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { buildApp } from "./app.js";
 import { loadEnv } from "./env.js";
 
+function loadLocalEnvFile() {
+  const candidates = [
+    resolve(process.cwd(), ".env.local"),
+    resolve(process.cwd(), "../../.env.local"),
+  ];
+  for (const file of candidates) {
+    if (existsSync(file) && typeof process.loadEnvFile === "function") {
+      process.loadEnvFile(file);
+      break;
+    }
+  }
+}
+
 async function main() {
+  loadLocalEnvFile();
   const env = loadEnv();
   const app = await buildApp(env);
 

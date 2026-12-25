@@ -42,6 +42,12 @@ const planRequestSchema = z.object({
   includeGeneratedImages: z.boolean().optional(),
 });
 
+const generateDraftSchema = z.object({
+  prompt: z.string().trim().min(3).max(4000),
+  explicitType: projectTypeSchema.optional(),
+  themeSlug: z.string().trim().min(1).max(60).optional(),
+});
+
 const generateRequestSchema = z.object({
   workspaceId: uuidSchema,
   projectId: uuidSchema.optional(),
@@ -186,6 +192,96 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
       includeGeneratedImages: parsed.data.includeGeneratedImages,
     });
     return { plan };
+  });
+
+  app.post("/api/v1/projects/generate-draft", async (request, reply) => {
+    const parsed = generateDraftSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: "validation_error",
+        issues: parsed.error.flatten(),
+      });
+    }
+
+    const plan = interpretCreativePrompt(parsed.data.prompt, {
+      explicitType: parsed.data.explicitType,
+    });
+    const projectId = randomUUID();
+    const themeSlug = parsed.data.themeSlug ?? plan.recommendedThemeSlug;
+
+    let provider = "mock-local";
+    let model = "outline-fallback";
+    let generatedSections: Array<{ title?: string; subtitle?: string; bullets?: string[] }> | null = null;
+
+    if (dailyBudget.canSpend(0.02)) {
+      try {
+        const outlineSummary = plan.outline
+          .map((s) => `${s.index + 1}. (${s.cardType}) ${s.title} — ${s.purpose}`)
+          .join("\n");
+
+        const completion = await aiGateway.complete({
+          tier: "reasoning",
+          task: "generate_draft_cards",
+          temperature: 0.4,
+          maxOutputTokens: 2048,
+          systemPrompt:
+            "És um diretor editorial e de design do CREATIVE. Responde APENAS com JSON válido (sem markdown nem texto extra), no formato: {\"sections\":[{\"title\":\"...\",\"subtitle\":\"...\",\"bullets\":[\"...\"]}]}. Escreve em português claro, conciso e profissional. Não inventes estatísticas nem fontes falsas. Mantém exatamente o número de secções pedido.",
+          userPrompt: `Pedido: ${parsed.data.prompt}\nTipo: ${plan.projectType}\nPúblico: ${plan.audience}\nEstrutura (${plan.outline.length} secções):\n${outlineSummary}`,
+        });
+
+        provider = completion.provider;
+        model = completion.model;
+
+        const cleaned = completion.text
+          .replace(/^```(?:json)?\s*/i, "")
+          .replace(/\s*```$/i, "")
+          .trim();
+        const parsedJson = JSON.parse(cleaned) as {
+          sections?: Array<{ title?: string; subtitle?: string; bullets?: string[] }>;
+        };
+        if (Array.isArray(parsedJson.sections) && parsedJson.sections.length > 0) {
+          generatedSections = parsedJson.sections;
+        }
+      } catch (err) {
+        app.log.warn({ err }, "Live AI draft generation fell back to structured outline");
+      }
+    }
+
+    const cards = plan.outline.map((item, idx) => {
+      const gen = generatedSections?.[idx];
+      const bullets =
+        Array.isArray(gen?.bullets) && gen.bullets.length > 0
+          ? gen.bullets.slice(0, 5).map((b) => String(b).slice(0, 200))
+          : item.cardType === "cover"
+            ? undefined
+            : [`Objetivo: ${item.purpose}`, `Adaptado para: ${plan.audience}`];
+
+      return {
+        id: randomUUID(),
+        projectId,
+        orderIndex: idx,
+        cardType: item.cardType,
+        layoutId: item.layoutId,
+        semanticContent: {
+          title: gen?.title ? String(gen.title).slice(0, 140) : item.title,
+          subtitle: gen?.subtitle ? String(gen.subtitle).slice(0, 240) : item.purpose,
+          bullets,
+        },
+        styleOverrides: {},
+        schemaVersion: 1,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+
+    return {
+      title: cards[0]?.semanticContent.title ?? plan.intent,
+      projectType: plan.projectType,
+      themeSlug,
+      provider,
+      model,
+      dailySpentUsd: dailyBudget.getSpentUsd(),
+      cards,
+    };
   });
 
   app.post("/api/v1/import/parse", async (request, reply) => {

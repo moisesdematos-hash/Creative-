@@ -153,4 +153,21 @@ describe("creative-api", () => {
     expect(body.plans).toHaveLength(4);
     await app.close();
   });
+
+  it("generates a draft deck via POST /api/v1/projects/generate-draft with graceful fallback", async () => {
+    const app = await buildApp(testEnv);
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/projects/generate-draft",
+      payload: {
+        prompt: "Cria uma apresentação de 4 slides sobre produtividade",
+        themeSlug: "moderno",
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.themeSlug).toBe("moderno");
+    expect(body.cards).toHaveLength(4);
+    await app.close();
+  });
 });

@@ -81,9 +81,46 @@ export default function HomePage() {
   const router = useRouter();
   const [prompt, setPrompt] = useState("");
   const [loading, setLoading] = useState(false);
+  const [generating, setGenerating] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [plan, setPlan] = useState<CreativePlanPreview | null>(null);
   const [selectedThemeSlug, setSelectedThemeSlug] = useState<string>("minimalista");
+
+  async function generateWithAi() {
+    if (!plan || generating) return;
+    setGenerating(true);
+    setNotice(null);
+    try {
+      const apiBase =
+        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+      const res = await fetch(`${apiBase}/api/v1/projects/generate-draft`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: prompt.trim(),
+          explicitType: plan.projectType,
+          themeSlug: selectedThemeSlug,
+        }),
+      });
+      if (!res.ok) {
+        throw new Error("Falha ao gerar conteúdo com IA.");
+      }
+      const data = await res.json();
+      window.localStorage.setItem(
+        "creative.studio.draft.v1",
+        JSON.stringify({
+          title: data.title,
+          themeSlug: data.themeSlug,
+          cards: data.cards,
+        })
+      );
+      router.push("/studio");
+    } catch {
+      openInStudio();
+    } finally {
+      setGenerating(false);
+    }
+  }
 
   function openInStudio() {
     if (!plan) return;
@@ -292,14 +329,16 @@ export default function HomePage() {
                     </span>
                     <button
                       type="button"
-                      onClick={openInStudio}
-                      className="rounded-full px-3 py-1 font-semibold transition hover:opacity-90"
+                      disabled={generating}
+                      onClick={generateWithAi}
+                      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold transition hover:opacity-90 disabled:opacity-60"
                       style={{
                         backgroundColor: activeTheme.tokens.colors.accent,
                         color: activeTheme.tokens.colors.background,
                       }}
                     >
-                      Abrir no Studio →
+                      {generating && <Loader2 className="h-3 w-3 animate-spin" />}
+                      {generating ? "A gerar com IA..." : "Gerar com IA →"}
                     </button>
                   </div>
                 </div>
