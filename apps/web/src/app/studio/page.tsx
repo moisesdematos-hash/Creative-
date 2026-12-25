@@ -1,0 +1,704 @@
+"use client";
+
+import {
+  addCard,
+  duplicateCard,
+  LAYOUT_CATALOG,
+  removeCard,
+  reorderCards,
+  switchCardLayout,
+  updateCardContent,
+} from "@creative/card-engine";
+import type { Card, CardType } from "@creative/core-schema";
+import { getThemeBySlug, SYSTEM_THEMES } from "@creative/design-system";
+import { renderPresentationHtml } from "@creative/renderer";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Copy,
+  Download,
+  Play,
+  Plus,
+  Redo2,
+  Sparkles,
+  Trash2,
+  Undo2,
+  X,
+} from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+
+const DRAFT_STORAGE_KEY = "creative.studio.draft.v1";
+const DEFAULT_PROJECT_ID = "550e8400-e29b-41d4-a716-446655440000";
+
+interface StudioDraft {
+  title: string;
+  themeSlug: string;
+  cards: Card[];
+}
+
+const DEFAULT_CARDS: Card[] = [
+  {
+    id: "550e8400-e29b-41d4-a716-446655440010",
+    projectId: DEFAULT_PROJECT_ID,
+    orderIndex: 0,
+    cardType: "cover",
+    layoutId: "hero-centered",
+    semanticContent: {
+      title: "Apresentação CREATIVE",
+      subtitle: "Imagine. Create. Transform. Publish.",
+    },
+    styleOverrides: {},
+    schemaVersion: 1,
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: "550e8400-e29b-41d4-a716-446655440011",
+    projectId: DEFAULT_PROJECT_ID,
+    orderIndex: 1,
+    cardType: "content",
+    layoutId: "two-column-compare",
+    semanticContent: {
+      title: "Porque CREATIVE?",
+      subtitle: "Menos esforço manual, mais consistência visual.",
+      bullets: [
+        "Conteúdo semântico separado da apresentação visual",
+        "Troca instantânea de tema sem perder estrutura",
+        "Edição direta simples com modo avançado opcional",
+        "Exportação fiel pronta para impressão e PDF",
+      ],
+    },
+    styleOverrides: {},
+    schemaVersion: 1,
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: "550e8400-e29b-41d4-a716-446655440012",
+    projectId: DEFAULT_PROJECT_ID,
+    orderIndex: 2,
+    cardType: "summary",
+    layoutId: "synthesis-cards",
+    semanticContent: {
+      title: "Próximos Passos",
+      subtitle: "Fluxo contínuo do rascunho à publicação.",
+      bullets: [
+        "Personaliza o título e pontos deste slide",
+        "Experimenta layouts e temas no painel direito",
+        "Clica em Apresentar ou Exportar HTML/PDF",
+      ],
+    },
+    styleOverrides: {},
+    schemaVersion: 1,
+    updatedAt: new Date().toISOString(),
+  },
+];
+
+const CARD_TYPES: CardType[] = [
+  "cover",
+  "section",
+  "content",
+  "comparison",
+  "timeline",
+  "metrics",
+  "chart",
+  "diagram",
+  "summary",
+  "cta",
+];
+
+export default function StudioPage() {
+  const [title, setTitle] = useState("Apresentação CREATIVE");
+  const [themeSlug, setThemeSlug] = useState("minimalista");
+  const [cards, setCards] = useState<Card[]>(DEFAULT_CARDS);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [historyPast, setHistoryPast] = useState<Card[][]>([]);
+  const [historyFuture, setHistoryFuture] = useState<Card[][]>([]);
+  const [advancedMode, setAdvancedMode] = useState(false);
+  const [presenting, setPresenting] = useState(false);
+  const [savedLabel, setSavedLabel] = useState("Guardado");
+
+  // Load draft handed off from Home or previous session
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Partial<StudioDraft>;
+      if (parsed.title) setTitle(parsed.title);
+      if (parsed.themeSlug) setThemeSlug(parsed.themeSlug);
+      if (Array.isArray(parsed.cards) && parsed.cards.length > 0) {
+        setCards(parsed.cards);
+      }
+    } catch {
+      // Ignore invalid local drafts gracefully
+    }
+  }, []);
+
+  // Autosave to localStorage
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const draft: StudioDraft = { title, themeSlug, cards };
+        window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+        setSavedLabel("Guardado");
+      } catch {
+        setSavedLabel("Erro ao guardar");
+      }
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [title, themeSlug, cards]);
+
+  const commitCards = useCallback(
+    (next: Card[]) => {
+      setSavedLabel("A guardar...");
+      setHistoryPast((past) => [...past.slice(-24), cards]);
+      setHistoryFuture([]);
+      setCards(next);
+    },
+    [cards]
+  );
+
+  const handleUndo = useCallback(() => {
+    if (historyPast.length === 0) return;
+    const prev = historyPast[historyPast.length - 1]!;
+    setHistoryPast((p) => p.slice(0, -1));
+    setHistoryFuture((f) => [cards, ...f]);
+    setCards(prev);
+    setSelectedIndex((i) => Math.min(i, prev.length - 1));
+  }, [cards, historyPast]);
+
+  const handleRedo = useCallback(() => {
+    if (historyFuture.length === 0) return;
+    const next = historyFuture[0]!;
+    setHistoryFuture((f) => f.slice(1));
+    setHistoryPast((p) => [...p, cards]);
+    setCards(next);
+    setSelectedIndex((i) => Math.min(i, next.length - 1));
+  }, [cards, historyFuture]);
+
+  // Fullscreen keyboard navigation
+  useEffect(() => {
+    if (!presenting) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPresenting(false);
+      if (e.key === "ArrowRight" || e.key === " ") {
+        setSelectedIndex((i) => Math.min(cards.length - 1, i + 1));
+      }
+      if (e.key === "ArrowLeft") {
+        setSelectedIndex((i) => Math.max(0, i - 1));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [presenting, cards.length]);
+
+  const activeTheme = getThemeBySlug(themeSlug);
+  const activeCard = cards[selectedIndex] ?? cards[0]!;
+
+  function handleExportHtml() {
+    const html = renderPresentationHtml({
+      title,
+      themeSlug,
+      cards,
+    });
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "creative"}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function handleAddCard() {
+    const next = addCard(cards, {
+      projectId: DEFAULT_PROJECT_ID,
+      cardType: "content",
+      semanticContent: {
+        title: `Novo Slide ${cards.length + 1}`,
+        subtitle: "Adiciona aqui a ideia principal deste cartão.",
+        bullets: ["Ponto-chave 1", "Ponto-chave 2"],
+      },
+      atIndex: selectedIndex + 1,
+    });
+    commitCards(next);
+    setSelectedIndex(selectedIndex + 1);
+  }
+
+  function handleDuplicate() {
+    const next = duplicateCard(cards, activeCard.id);
+    commitCards(next);
+    setSelectedIndex(selectedIndex + 1);
+  }
+
+  function handleDelete() {
+    if (cards.length <= 1) return;
+    const next = removeCard(cards, activeCard.id);
+    commitCards(next);
+    setSelectedIndex(Math.max(0, selectedIndex - 1));
+  }
+
+  function handleMove(delta: -1 | 1) {
+    const target = selectedIndex + delta;
+    if (target < 0 || target >= cards.length) return;
+    commitCards(reorderCards(cards, selectedIndex, target));
+    setSelectedIndex(target);
+  }
+
+  if (presenting) {
+    return (
+      <div
+        className="fixed inset-0 z-50 flex flex-col items-center justify-center p-8"
+        style={{
+          backgroundColor: activeTheme.tokens.colors.background,
+          color: activeTheme.tokens.colors.text,
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => setPresenting(false)}
+          className="fixed right-6 top-6 rounded-full border border-neutral-500/30 p-2 opacity-70 transition hover:opacity-100"
+          aria-label="Sair da apresentação"
+        >
+          <X className="h-5 w-5" />
+        </button>
+
+        <div className="w-full max-w-4xl">
+          <h1
+            className="text-4xl font-bold tracking-tight sm:text-5xl"
+            style={{
+              textAlign: activeCard.layoutId === "hero-centered" ? "center" : "left",
+            }}
+          >
+            {activeCard.semanticContent.title}
+          </h1>
+          {activeCard.semanticContent.subtitle && (
+            <p
+              className="mt-4 text-xl"
+              style={{
+                color: activeTheme.tokens.colors.mutedText,
+                textAlign: activeCard.layoutId === "hero-centered" ? "center" : "left",
+              }}
+            >
+              {activeCard.semanticContent.subtitle}
+            </p>
+          )}
+          {activeCard.semanticContent.bullets &&
+            activeCard.semanticContent.bullets.length > 0 && (
+              <ul
+                className={`mt-8 grid gap-4 ${
+                  activeCard.layoutId === "two-column-compare"
+                    ? "sm:grid-cols-2"
+                    : activeCard.layoutId === "synthesis-cards" ||
+                        activeCard.layoutId === "horizontal-timeline"
+                      ? "sm:grid-cols-3"
+                      : "grid-cols-1"
+                }`}
+              >
+                {activeCard.semanticContent.bullets.map((b, idx) => (
+                  <li
+                    key={idx}
+                    className="rounded-xl p-5 text-lg"
+                    style={{
+                      backgroundColor: activeTheme.tokens.colors.surface,
+                      borderLeft: `4px solid ${activeTheme.tokens.colors.accent}`,
+                    }}
+                  >
+                    {b}
+                  </li>
+                ))}
+              </ul>
+            )}
+        </div>
+
+        <div className="fixed bottom-6 flex items-center gap-4 text-sm">
+          <button
+            type="button"
+            disabled={selectedIndex === 0}
+            onClick={() => setSelectedIndex((i) => Math.max(0, i - 1))}
+            className="rounded-full border border-neutral-500/30 p-2 disabled:opacity-30"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+          <span style={{ color: activeTheme.tokens.colors.mutedText }}>
+            {selectedIndex + 1} / {cards.length}
+          </span>
+          <button
+            type="button"
+            disabled={selectedIndex >= cards.length - 1}
+            onClick={() =>
+              setSelectedIndex((i) => Math.min(cards.length - 1, i + 1))
+            }
+            className="rounded-full border border-neutral-500/30 p-2 disabled:opacity-30"
+          >
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-screen flex-col bg-[#f5f5f4] text-neutral-900">
+      {/* Top Bar */}
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-neutral-200 bg-white px-4">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-neutral-900 text-white"
+            title="Voltar ao início"
+          >
+            <Sparkles className="h-4 w-4" />
+          </Link>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="w-48 rounded px-2 py-1 text-sm font-semibold text-neutral-900 focus:bg-neutral-100 focus:outline-none sm:w-64"
+            aria-label="Título do projeto"
+          />
+          <span className="hidden text-xs text-neutral-400 sm:inline">
+            {savedLabel}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleUndo}
+            disabled={historyPast.length === 0}
+            className="rounded-lg p-1.5 text-neutral-600 hover:bg-neutral-100 disabled:opacity-30"
+            title="Desfazer"
+          >
+            <Undo2 className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={handleRedo}
+            disabled={historyFuture.length === 0}
+            className="rounded-lg p-1.5 text-neutral-600 hover:bg-neutral-100 disabled:opacity-30"
+            title="Refazer"
+          >
+            <Redo2 className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAdvancedMode((v) => !v)}
+            className={`hidden rounded-lg border px-2.5 py-1 text-xs font-medium sm:inline-flex ${
+              advancedMode
+                ? "border-neutral-900 bg-neutral-900 text-white"
+                : "border-neutral-200 text-neutral-700 hover:bg-neutral-50"
+            }`}
+          >
+            {advancedMode ? "Modo avançado" : "Modo simples"}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportHtml}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-800 hover:bg-neutral-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Exportar HTML/PDF
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPresenting(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-800"
+          >
+            <Play className="h-3.5 w-3.5" />
+            Apresentar
+          </button>
+        </div>
+      </header>
+
+      {/* 3-Pane Editor */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* Left Pane: Slides */}
+        <aside className="hidden w-56 shrink-0 flex-col border-r border-neutral-200 bg-white p-3 md:flex">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+              Cartões ({cards.length})
+            </span>
+            <button
+              type="button"
+              onClick={handleAddCard}
+              className="inline-flex items-center gap-1 rounded-md bg-neutral-100 px-2 py-1 text-xs font-medium text-neutral-800 hover:bg-neutral-200"
+            >
+              <Plus className="h-3 w-3" />
+              Novo
+            </button>
+          </div>
+
+          <div className="flex-1 space-y-2 overflow-y-auto pr-1">
+            {cards.map((card, i) => (
+              <button
+                key={card.id}
+                type="button"
+                onClick={() => setSelectedIndex(i)}
+                className={`w-full rounded-xl border p-2.5 text-left transition ${
+                  i === selectedIndex
+                    ? "border-neutral-900 bg-neutral-50"
+                    : "border-neutral-200 hover:border-neutral-400"
+                }`}
+              >
+                <div className="flex items-center justify-between text-[10px] text-neutral-400">
+                  <span>{i + 1}</span>
+                  <span>{card.cardType}</span>
+                </div>
+                <p className="mt-1 truncate text-xs font-medium text-neutral-900">
+                  {card.semanticContent.title ?? `Slide ${i + 1}`}
+                </p>
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-3 flex items-center justify-between border-t border-neutral-100 pt-2">
+            <button
+              type="button"
+              onClick={() => handleMove(-1)}
+              disabled={selectedIndex === 0}
+              className="rounded p-1.5 text-neutral-600 hover:bg-neutral-100 disabled:opacity-30"
+              title="Mover para cima"
+            >
+              <ArrowUp className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleMove(1)}
+              disabled={selectedIndex >= cards.length - 1}
+              className="rounded p-1.5 text-neutral-600 hover:bg-neutral-100 disabled:opacity-30"
+              title="Mover para baixo"
+            >
+              <ArrowDown className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleDuplicate}
+              className="rounded p-1.5 text-neutral-600 hover:bg-neutral-100"
+              title="Duplicar cartão"
+            >
+              <Copy className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={cards.length <= 1}
+              className="rounded p-1.5 text-red-600 hover:bg-red-50 disabled:opacity-30"
+              title="Remover cartão"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </aside>
+
+        {/* Center Canvas */}
+        <main className="flex flex-1 items-center justify-center overflow-auto p-6">
+          <div
+            className="aspect-video w-full max-w-4xl rounded-2xl border border-neutral-200/80 p-10 shadow-sm transition-colors sm:p-14"
+            style={{
+              backgroundColor: activeTheme.tokens.colors.background,
+              color: activeTheme.tokens.colors.text,
+            }}
+          >
+            <div className="flex h-full flex-col justify-center">
+              <input
+                value={activeCard.semanticContent.title ?? ""}
+                onChange={(e) =>
+                  commitCards(
+                    updateCardContent(cards, activeCard.id, {
+                      title: e.target.value,
+                    })
+                  )
+                }
+                placeholder="Título do cartão"
+                className="w-full bg-transparent text-3xl font-bold tracking-tight focus:outline-none sm:text-4xl"
+                style={{
+                  textAlign:
+                    activeCard.layoutId === "hero-centered" ? "center" : "left",
+                }}
+              />
+
+              <input
+                value={activeCard.semanticContent.subtitle ?? ""}
+                onChange={(e) =>
+                  commitCards(
+                    updateCardContent(cards, activeCard.id, {
+                      subtitle: e.target.value,
+                    })
+                  )
+                }
+                placeholder="Adiciona um subtítulo..."
+                className="mt-3 w-full bg-transparent text-lg focus:outline-none"
+                style={{
+                  color: activeTheme.tokens.colors.mutedText,
+                  textAlign:
+                    activeCard.layoutId === "hero-centered" ? "center" : "left",
+                }}
+              />
+
+              <div
+                className={`mt-6 grid gap-3 ${
+                  activeCard.layoutId === "two-column-compare"
+                    ? "sm:grid-cols-2"
+                    : activeCard.layoutId === "synthesis-cards" ||
+                        activeCard.layoutId === "horizontal-timeline"
+                      ? "sm:grid-cols-3"
+                      : "grid-cols-1"
+                }`}
+              >
+                {(activeCard.semanticContent.bullets ?? []).map((bullet, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-center gap-2 rounded-lg p-3"
+                    style={{
+                      backgroundColor: activeTheme.tokens.colors.surface,
+                      borderLeft: `3px solid ${activeTheme.tokens.colors.accent}`,
+                    }}
+                  >
+                    <input
+                      value={bullet}
+                      onChange={(e) => {
+                        const updatedBullets = [
+                          ...(activeCard.semanticContent.bullets ?? []),
+                        ];
+                        updatedBullets[idx] = e.target.value;
+                        commitCards(
+                          updateCardContent(cards, activeCard.id, {
+                            bullets: updatedBullets,
+                          })
+                        );
+                      }}
+                      className="w-full bg-transparent text-sm focus:outline-none"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextBullets = [
+                      ...(activeCard.semanticContent.bullets ?? []),
+                      "Novo ponto",
+                    ];
+                    commitCards(
+                      updateCardContent(cards, activeCard.id, {
+                        bullets: nextBullets,
+                      })
+                    );
+                  }}
+                  className="text-xs font-medium opacity-70 hover:opacity-100"
+                >
+                  + Adicionar ponto
+                </button>
+              </div>
+            </div>
+          </div>
+        </main>
+
+        {/* Right Pane: Properties */}
+        <aside className="hidden w-64 shrink-0 overflow-y-auto border-l border-neutral-200 bg-white p-4 lg:block">
+          <div className="space-y-6">
+            <div>
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                Tema visual
+              </h3>
+              <div className="grid grid-cols-2 gap-1.5">
+                {SYSTEM_THEMES.map((t) => (
+                  <button
+                    key={t.slug}
+                    type="button"
+                    onClick={() => setThemeSlug(t.slug)}
+                    className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs transition ${
+                      themeSlug === t.slug
+                        ? "border-neutral-900 bg-neutral-100 font-medium"
+                        : "border-neutral-200 hover:border-neutral-400"
+                    }`}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: t.tokens.colors.accent }}
+                    />
+                    <span className="truncate">{t.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                Layout do cartão
+              </h3>
+              <select
+                value={activeCard.layoutId}
+                onChange={(e) =>
+                  commitCards(
+                    switchCardLayout(cards, activeCard.id, e.target.value)
+                  )
+                }
+                className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-2 text-xs focus:border-neutral-500 focus:outline-none"
+              >
+                {LAYOUT_CATALOG.map((layout) => (
+                  <option key={layout.id} value={layout.id}>
+                    {layout.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {advancedMode && (
+              <>
+                <div>
+                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                    Tipo semântico
+                  </h3>
+                  <select
+                    value={activeCard.cardType}
+                    onChange={(e) => {
+                      const next = cards.map((c) =>
+                        c.id === activeCard.id
+                          ? { ...c, cardType: e.target.value as CardType }
+                          : c
+                      );
+                      commitCards(next);
+                    }}
+                    className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-2 text-xs focus:outline-none"
+                  >
+                    {CARD_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {type}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                    Notas do orador
+                  </h3>
+                  <textarea
+                    rows={4}
+                    value={activeCard.semanticContent.notes ?? ""}
+                    onChange={(e) =>
+                      commitCards(
+                        updateCardContent(cards, activeCard.id, {
+                          notes: e.target.value,
+                        })
+                      )
+                    }
+                    placeholder="Anotações privadas para a apresentação..."
+                    className="w-full rounded-lg border border-neutral-200 p-2 text-xs focus:outline-none"
+                  />
+                </div>
+              </>
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

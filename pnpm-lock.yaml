@@ -69,12 +69,18 @@ importers:
 
   apps/web:
     dependencies:
+      '@creative/card-engine':
+        specifier: workspace:*
+        version: link:../../packages/card-engine
       '@creative/core-schema':
         specifier: workspace:*
         version: link:../../packages/core-schema
       '@creative/design-system':
         specifier: workspace:*
         version: link:../../packages/design-system
+      '@creative/renderer':
+        specifier: workspace:*
+        version: link:../../packages/renderer
       '@supabase/ssr':
         specifier: 0.6.1
         version: 0.6.1(@supabase/supabase-js@2.49.8)
@@ -226,6 +232,22 @@ importers:
       '@creative/core-schema':
         specifier: workspace:*
         version: link:../core-schema
+    devDependencies:
+      typescript:
+        specifier: 5.8.3
+        version: 5.8.3
+      vitest:
+        specifier: 3.2.4
+        version: 3.2.4(@types/node@22.15.29)(jiti@1.21.7)(tsx@4.19.4)(yaml@2.9.1)
+
+  packages/renderer:
+    dependencies:
+      '@creative/core-schema':
+        specifier: workspace:*
+        version: link:../core-schema
+      '@creative/design-system':
+        specifier: workspace:*
+        version: link:../design-system
     devDependencies:
       typescript:
         specifier: 5.8.3

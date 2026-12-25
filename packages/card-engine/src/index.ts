@@ -1,10 +1,13 @@
-import { randomUUID } from "node:crypto";
 import type {
   Card,
   CardType,
   SemanticContent,
 } from "@creative/core-schema";
 import { getThemeBySlug, themeToCssVariables } from "@creative/design-system";
+
+function generateId(): string {
+  return globalThis.crypto.randomUUID();
+}
 
 export interface LayoutDefinition {
   id: string;
@@ -121,7 +124,7 @@ export function addCard(
 ): Card[] {
   const index = input.atIndex ?? cards.length;
   const newCard: Card = {
-    id: randomUUID(),
+    id: generateId(),
     projectId: input.projectId,
     orderIndex: index,
     cardType: input.cardType,
@@ -146,7 +149,7 @@ export function duplicateCard(cards: Card[], cardId: string): Card[] {
   const source = cards[idx]!;
   const copy: Card = {
     ...source,
-    id: randomUUID(),
+    id: generateId(),
     semanticContent: structuredClone(source.semanticContent),
     styleOverrides: structuredClone(source.styleOverrides),
     updatedAt: new Date().toISOString(),

@@ -10,8 +10,10 @@
     "clean": "node -e \"require('fs').rmSync('.next',{recursive:true,force:true})\""
   },
   "dependencies": {
+    "@creative/card-engine": "workspace:*",
     "@creative/core-schema": "workspace:*",
     "@creative/design-system": "workspace:*",
+    "@creative/renderer": "workspace:*",
     "@supabase/ssr": "0.6.1",
     "@supabase/supabase-js": "2.49.8",
     "lucide-react": "0.511.0",

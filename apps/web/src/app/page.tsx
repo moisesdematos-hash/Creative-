@@ -20,6 +20,7 @@ import {
   User,
   Workflow,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 interface PlanOutlineItem {
@@ -77,11 +78,47 @@ const NAV_ITEMS = [
 ];
 
 export default function HomePage() {
+  const router = useRouter();
   const [prompt, setPrompt] = useState("");
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [plan, setPlan] = useState<CreativePlanPreview | null>(null);
   const [selectedThemeSlug, setSelectedThemeSlug] = useState<string>("minimalista");
+
+  function openInStudio() {
+    if (!plan) return;
+    const projectId = "550e8400-e29b-41d4-a716-446655440000";
+    const cards = plan.outline.map((item, idx) => ({
+      id: `550e8400-e29b-41d4-a716-${String(idx + 1).padStart(12, "0")}`,
+      projectId,
+      orderIndex: idx,
+      cardType: item.cardType,
+      layoutId: item.layoutId,
+      semanticContent: {
+        title: item.title,
+        subtitle: item.purpose,
+        bullets:
+          item.cardType === "cover"
+            ? undefined
+            : [
+                `Objetivo: ${item.purpose}`,
+                `Tema: ${selectedThemeSlug}`,
+              ],
+      },
+      styleOverrides: {},
+      schemaVersion: 1,
+      updatedAt: new Date().toISOString(),
+    }));
+    window.localStorage.setItem(
+      "creative.studio.draft.v1",
+      JSON.stringify({
+        title: plan.intent,
+        themeSlug: selectedThemeSlug,
+        cards,
+      })
+    );
+    router.push("/studio");
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -253,6 +290,17 @@ export default function HomePage() {
                     >
                       ~{plan.estimatedCredits} créditos
                     </span>
+                    <button
+                      type="button"
+                      onClick={openInStudio}
+                      className="rounded-full px-3 py-1 font-semibold transition hover:opacity-90"
+                      style={{
+                        backgroundColor: activeTheme.tokens.colors.accent,
+                        color: activeTheme.tokens.colors.background,
+                      }}
+                    >
+                      Abrir no Studio →
+                    </button>
                   </div>
                 </div>
 
