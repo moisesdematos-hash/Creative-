@@ -148,7 +148,7 @@ function chooseLayoutForCard(cardType: CardType, index: number): string {
 
 function extractTopic(prompt: string): string {
   const cleaned = prompt
-    .replace(/^(cria|gera|constr[oó]i|faz|transforma|elabora)\s+(uma?|o|a|este|esta)\s+[^\s]+\s+(sobre|para|de|em)\s+/i, "")
+    .replace(/^(cria|gera|constr[oó]i|faz|transforma|elabora)\s+(uma?|o|a|este|esta)\s+[^\s]+(\s+de\s+\d{1,2}\s+(slides?|p[aá]ginas?|sec[cç][oõ]es|cart[oõ]es|cap[ií]tulos))?\s+(sobre|para|de|em)\s+/i, "")
     .replace(/[.!?]+$/, "")
     .trim();
   if (cleaned.length >= 3) {
@@ -156,6 +156,14 @@ function extractTopic(prompt: string): string {
   }
   return prompt.trim().slice(0, 90) || "Novo Projeto";
 }
+
+const PROJECT_TYPE_LABELS_PT: Record<ProjectType, string> = {
+  presentation: "apresentação",
+  document: "documento",
+  website: "website",
+  social: "carrossel",
+  visual: "diagrama",
+};
 
 export function buildOutline(
   projectType: ProjectType,
@@ -255,7 +263,7 @@ export function interpretCreativePrompt(
 
   return {
     prompt,
-    intent: `Criar ${matchedRule.type} sobre "${topic}"`,
+    intent: `Criar ${PROJECT_TYPE_LABELS_PT[matchedRule.type]} sobre "${topic}"`,
     communicationGoal: "Informar com clareza, hierarquia visual consistente e foco no leitor",
     audience: /\b(investidor|executivo|diretor|empresa|b2b)\b/i.test(prompt)
       ? "Público executivo e decisores"

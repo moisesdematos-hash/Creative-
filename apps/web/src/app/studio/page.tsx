@@ -520,16 +520,17 @@ export default function StudioPage() {
         </aside>
 
         {/* Center Canvas */}
-        <main className="flex flex-1 items-center justify-center overflow-auto p-6">
+        <main className="flex flex-1 items-start justify-center overflow-auto p-6 sm:p-8">
           <div
-            className="aspect-video w-full max-w-4xl rounded-2xl border border-neutral-200/80 p-10 shadow-sm transition-colors sm:p-14"
+            className="min-h-[420px] w-full max-w-4xl rounded-2xl border border-neutral-200/80 p-8 shadow-sm transition-colors sm:p-12"
             style={{
               backgroundColor: activeTheme.tokens.colors.background,
               color: activeTheme.tokens.colors.text,
             }}
           >
-            <div className="flex h-full flex-col justify-center">
-              <input
+            <div className="flex flex-col justify-center">
+              <textarea
+                rows={2}
                 value={activeCard.semanticContent.title ?? ""}
                 onChange={(e) =>
                   commitCards(
@@ -539,14 +540,15 @@ export default function StudioPage() {
                   )
                 }
                 placeholder="Título do cartão"
-                className="w-full bg-transparent text-3xl font-bold tracking-tight focus:outline-none sm:text-4xl"
+                className="w-full resize-none bg-transparent text-2xl font-bold leading-tight tracking-tight focus:outline-none sm:text-3xl"
                 style={{
                   textAlign:
                     activeCard.layoutId === "hero-centered" ? "center" : "left",
                 }}
               />
 
-              <input
+              <textarea
+                rows={2}
                 value={activeCard.semanticContent.subtitle ?? ""}
                 onChange={(e) =>
                   commitCards(
@@ -556,7 +558,7 @@ export default function StudioPage() {
                   )
                 }
                 placeholder="Adiciona um subtítulo..."
-                className="mt-3 w-full bg-transparent text-lg focus:outline-none"
+                className="mt-2 w-full resize-none bg-transparent text-base leading-relaxed focus:outline-none sm:text-lg"
                 style={{
                   color: activeTheme.tokens.colors.mutedText,
                   textAlign:
@@ -565,7 +567,7 @@ export default function StudioPage() {
               />
 
               <div
-                className={`mt-6 grid gap-3 ${
+                className={`mt-5 grid gap-3 ${
                   activeCard.layoutId === "two-column-compare"
                     ? "sm:grid-cols-2"
                     : activeCard.layoutId === "synthesis-cards" ||
@@ -577,13 +579,14 @@ export default function StudioPage() {
                 {(activeCard.semanticContent.bullets ?? []).map((bullet, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center gap-2 rounded-lg p-3"
+                    className="flex items-start gap-2 rounded-lg p-3"
                     style={{
                       backgroundColor: activeTheme.tokens.colors.surface,
                       borderLeft: `3px solid ${activeTheme.tokens.colors.accent}`,
                     }}
                   >
-                    <input
+                    <textarea
+                      rows={2}
                       value={bullet}
                       onChange={(e) => {
                         const updatedBullets = [
@@ -596,7 +599,7 @@ export default function StudioPage() {
                           })
                         );
                       }}
-                      className="w-full bg-transparent text-sm focus:outline-none"
+                      className="w-full resize-none bg-transparent text-sm leading-snug focus:outline-none"
                     />
                   </div>
                 ))}

@@ -361,7 +361,7 @@ export default function HomePage() {
                       }}
                     >
                       <span
-                        className="h-2 w-2 rounded-full"
+                        className="h-2.5 w-2.5 rounded-full ring-1 ring-current/30"
                         style={{ backgroundColor: theme.tokens.colors.accent }}
                       />
                       {theme.name}
