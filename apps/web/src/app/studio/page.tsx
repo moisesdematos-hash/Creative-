@@ -589,6 +589,35 @@ export default function StudioPage() {
     }
   }
 
+  async function handleExportPng(format: "presentation" | "social") {
+    try {
+      const apiBase =
+        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+      const res = await fetch(`${apiBase}/api/v1/export/png`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          themeSlug,
+          cards: format === "social" ? [activeCard] : [activeCard],
+          format,
+          socialPresetId: "instagram-portrait",
+        }),
+      });
+      if (!res.ok) throw new Error("Erro ao exportar PNG.");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "creative"}-${format === "social" ? "ig-4x5" : "slide"}.png`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setSavedLabel("PNG exportado");
+    } catch {
+      setSavedLabel("Erro PNG");
+    }
+  }
+
   async function handleExportFormat(format: "document" | "website" | "social") {
     try {
       const apiBase =
@@ -1311,7 +1340,19 @@ export default function StudioPage() {
                   onClick={() => void handleExportFormat("social")}
                   className="rounded-lg border border-neutral-200 px-2 py-1.5 text-[11px] font-medium text-neutral-700 hover:bg-neutral-50"
                 >
-                  Social
+                  Social HTML
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleExportPng("social")}
+                  className="btn-press col-span-2 rounded-lg border px-2 py-1.5 text-[11px] font-semibold"
+                  style={{
+                    borderColor: "var(--accent-soft-border)",
+                    backgroundColor: "var(--accent-soft)",
+                    color: "var(--accent-soft-fg)",
+                  }}
+                >
+                  PNG Instagram (1080×1350)
                 </button>
               </div>
             </div>
