@@ -30,10 +30,12 @@ import {
 } from "@creative/renderer";
 import { exportPresentationToPptxBuffer } from "@creative/renderer/pptx";
 import { extractTextFromUploadedFile } from "./file-extract.js";
+import { createClient } from "@supabase/supabase-js";
 import {
   renderHtmlToPdfBuffer,
   renderHtmlToPngBuffer,
 } from "./headless-export.js";
+import { generateContextualArtworkDataUrl } from "./visual-assets.js";
 import {
   parseStructuredText,
   prepareExternalUrlImport,
@@ -213,6 +215,13 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
   });
 
   const jobStore = new InMemoryJobStore();
+  const serviceSupabase =
+    env.SUPABASE_URL && env.SUPABASE_SECRET_KEY
+      ? createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        })
+      : null;
+
   const publicLinks = new Map<
     string,
     {
@@ -225,6 +234,55 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
       revokedAt: string | null;
     }
   >();
+
+  async function persistPublicLink(entry: {
+    slug: string;
+    title: string;
+    themeSlug: string;
+    cards: unknown[];
+    viewCount: number;
+    createdAt: string;
+    revokedAt: string | null;
+  }) {
+    publicLinks.set(entry.slug, entry);
+    if (!serviceSupabase) return;
+    try {
+      const payload = Buffer.from(JSON.stringify(entry), "utf8");
+      await serviceSupabase.storage
+        .from("creative-exports")
+        .upload(`publications/${entry.slug}.json`, payload, {
+          contentType: "application/json",
+          upsert: true,
+        });
+    } catch (err) {
+      app.log.warn({ err, slug: entry.slug }, "Supabase publication mirror failed");
+    }
+  }
+
+  async function loadPublicLink(slug: string) {
+    const cached = publicLinks.get(slug);
+    if (cached) return cached;
+    if (!serviceSupabase) return undefined;
+    try {
+      const { data, error } = await serviceSupabase.storage
+        .from("creative-exports")
+        .download(`publications/${slug}.json`);
+      if (error || !data) return undefined;
+      const parsed = JSON.parse(await data.text());
+      publicLinks.set(slug, parsed);
+      return parsed as {
+        slug: string;
+        title: string;
+        themeSlug: string;
+        cards: unknown[];
+        viewCount: number;
+        createdAt: string;
+        revokedAt: string | null;
+      };
+    } catch {
+      return undefined;
+    }
+  }
 
   await app.register(helmet, {
     contentSecurityPolicy: false,
@@ -469,7 +527,15 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
           bullets,
           metrics,
         },
-        styleOverrides: {},
+        styleOverrides:
+          item.cardType === "cover" || idx === 0
+            ? {
+                imageUrl: generateContextualArtworkDataUrl({
+                  topic: gen?.title ? String(gen.title) : item.title,
+                  themeSlug,
+                }),
+              }
+            : {},
         schemaVersion: 1,
         updatedAt: new Date().toISOString(),
       };
@@ -863,6 +929,26 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
       .send(buffer);
   });
 
+  app.post("/api/v1/assets/generate-visual", async (request, reply) => {
+    const parsed = z
+      .object({
+        topic: z.string().trim().min(2).max(160),
+        themeSlug: z.string().trim().min(1).max(60).default("minimalista"),
+      })
+      .safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: "validation_error",
+        issues: parsed.error.flatten(),
+      });
+    }
+    const imageUrl = generateContextualArtworkDataUrl(parsed.data);
+    recordAudit("asset.visual_generated", "asset", null, {
+      themeSlug: parsed.data.themeSlug,
+    });
+    return { imageUrl };
+  });
+
   app.post("/api/v1/publish-preview", async (request, reply) => {
     const parsed = exportRequestSchema.safeParse(request.body);
     if (!parsed.success) {
@@ -881,24 +967,27 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
       createdAt: new Date().toISOString(),
       revokedAt: null,
     };
-    publicLinks.set(slug, entry);
+    await persistPublicLink(entry);
     recordAudit("publication.preview_created", "publication", slug, {
       cardCount: parsed.data.cards.length,
+      persistedInSupabase: Boolean(serviceSupabase),
     });
     return reply.code(201).send({
       slug,
       path: `/p/${slug}`,
+      persistedInSupabase: Boolean(serviceSupabase),
       createdAt: entry.createdAt,
     });
   });
 
   app.get("/api/v1/public/:slug", async (request, reply) => {
     const { slug } = request.params as { slug: string };
-    const entry = publicLinks.get(slug);
+    const entry = await loadPublicLink(slug);
     if (!entry || entry.revokedAt) {
       return reply.code(404).send({ error: "publication_not_found" });
     }
     entry.viewCount += 1;
+    await persistPublicLink(entry);
     return {
       publication: {
         slug: entry.slug,
@@ -913,11 +1002,12 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
 
   app.delete("/api/v1/public/:slug", async (request, reply) => {
     const { slug } = request.params as { slug: string };
-    const entry = publicLinks.get(slug);
+    const entry = await loadPublicLink(slug);
     if (!entry) {
       return reply.code(404).send({ error: "publication_not_found" });
     }
     entry.revokedAt = new Date().toISOString();
+    await persistPublicLink(entry);
     recordAudit("publication.revoked", "publication", slug);
     return { revoked: true, slug };
   });

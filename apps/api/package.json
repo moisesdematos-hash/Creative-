@@ -16,6 +16,7 @@
     "@creative/ai-orchestrator": "workspace:*",
     "@creative/billing-core": "workspace:*",
     "@creative/core-schema": "workspace:*",
+    "@creative/design-system": "workspace:*",
     "@creative/import-engine": "workspace:*",
     "@creative/renderer": "workspace:*",
     "@creative/security": "workspace:*",

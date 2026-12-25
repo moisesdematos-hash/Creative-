@@ -559,6 +559,36 @@ export default function StudioPage() {
     commitCards(next);
   }
 
+  async function handleGenerateVisual() {
+    try {
+      const apiBase =
+        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+      const res = await fetch(`${apiBase}/api/v1/assets/generate-visual`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic: activeCard.semanticContent.title || title,
+          themeSlug,
+        }),
+      });
+      if (!res.ok) throw new Error("Falha ao gerar visual.");
+      const data = (await res.json()) as { imageUrl: string };
+      const next = cards.map((c) =>
+        c.id === activeCard.id
+          ? {
+              ...c,
+              styleOverrides: { ...c.styleOverrides, imageUrl: data.imageUrl },
+              updatedAt: new Date().toISOString(),
+            }
+          : c
+      );
+      commitCards(next);
+      setAgentMessage("Visual contextual gerado e aplicado ao cartão.");
+    } catch {
+      setAgentMessage("Não foi possível gerar o visual neste momento.");
+    }
+  }
+
   async function handleExportFormat(format: "document" | "website" | "social") {
     try {
       const apiBase =
@@ -1226,6 +1256,19 @@ export default function StudioPage() {
                   className="hidden"
                 />
               </label>
+              <button
+                type="button"
+                onClick={() => void handleGenerateVisual()}
+                className="btn-press mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium"
+                style={{
+                  borderColor: "var(--accent-soft-border)",
+                  backgroundColor: "var(--accent-soft)",
+                  color: "var(--accent-soft-fg)",
+                }}
+              >
+                <Sparkles className="h-3 w-3" />
+                Gerar visual automático
+              </button>
               {typeof activeCard.styleOverrides?.imageUrl === "string" && (
                 <button
                   type="button"

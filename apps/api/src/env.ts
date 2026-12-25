@@ -12,6 +12,7 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
   SUPABASE_URL: z.string().url().optional(),
   SUPABASE_PUBLISHABLE_KEY: optionalNonEmpty,
+  SUPABASE_SECRET_KEY: optionalNonEmpty,
 
   // AI Providers (Server-side only)
   GROQ_API_KEY: optionalNonEmpty,

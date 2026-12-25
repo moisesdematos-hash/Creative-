@@ -263,4 +263,16 @@ describe("creative-api", () => {
     expect(res.rawPayload.subarray(0, 5).toString("ascii")).toBe("%PDF-");
     await app.close();
   }, 30000);
+
+  it("generates contextual SVG artwork data URL via POST /api/v1/assets/generate-visual", async () => {
+    const app = await buildApp(testEnv);
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/assets/generate-visual",
+      payload: { topic: "Estratégia IA 2026", themeSlug: "tecnologico" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().imageUrl).toMatch(/^data:image\/svg\+xml;base64,/);
+    await app.close();
+  });
 });
