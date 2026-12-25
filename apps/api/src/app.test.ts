@@ -170,4 +170,26 @@ describe("creative-api", () => {
     expect(body.cards).toHaveLength(4);
     await app.close();
   });
+
+  it("exposes admin overview, audit logs and budget update endpoints", async () => {
+    const app = await buildApp(testEnv);
+
+    const overview = await app.inject({ method: "GET", url: "/api/v1/admin/overview" });
+    expect(overview.statusCode).toBe(200);
+    expect(overview.json().billing.realBillingEnabled).toBe(false);
+    expect(overview.json().security.rlsTables).toBe(15);
+
+    const budget = await app.inject({
+      method: "PATCH",
+      url: "/api/v1/admin/budget",
+      payload: { dailyBudgetUsd: 2.5 },
+    });
+    expect(budget.statusCode).toBe(200);
+    expect(budget.json().dailyBudgetUsd).toBe(2.5);
+
+    const audit = await app.inject({ method: "GET", url: "/api/v1/admin/audit?q=budget" });
+    expect(audit.statusCode).toBe(200);
+    expect(audit.json().events.length).toBeGreaterThanOrEqual(1);
+    await app.close();
+  });
 });

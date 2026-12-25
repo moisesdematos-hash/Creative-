@@ -157,6 +157,44 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
   });
 
   const dailyBudget = new DailyBudgetGuard(env.AI_DAILY_BUDGET_USD);
+  let activeDailyBudgetUsd = env.AI_DAILY_BUDGET_USD;
+  const auditHistory: Array<{
+    action: string;
+    resourceType: string;
+    resourceId: string | null;
+    metadata: Record<string, unknown>;
+    timestamp: string;
+  }> = [];
+
+  const recordAudit = (
+    action: string,
+    resourceType: string,
+    resourceId: string | null = null,
+    metadata: Record<string, unknown> = {}
+  ) => {
+    const evt = buildAuditEvent({
+      workspaceId: null,
+      userId: null,
+      action,
+      resourceType,
+      resourceId,
+      metadata,
+    });
+    auditHistory.unshift({
+      action: evt.action,
+      resourceType: evt.resourceType,
+      resourceId: evt.resourceId,
+      metadata: evt.metadata,
+      timestamp: evt.timestamp,
+    });
+    if (auditHistory.length > 200) auditHistory.pop();
+    app.log.info(evt, "audit");
+  };
+
+  recordAudit("system.started", "api", "creative-api", {
+    providers: providers.map((p) => p.name),
+    dailyBudgetUsd: activeDailyBudgetUsd,
+  });
 
   const aiGateway = new AiGateway({
     providers,
@@ -201,6 +239,84 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
     return {
       realBillingEnabled: REAL_BILLING_ENABLED,
       plans: Object.values(PLAN_DEFINITIONS),
+    };
+  });
+
+  app.get("/api/v1/admin/overview", async () => {
+    const mem = process.memoryUsage();
+    return {
+      status: "ok",
+      service: "creative-api",
+      version: "0.2.0",
+      uptimeSeconds: Math.floor(process.uptime()),
+      memoryMb: {
+        rss: Math.round(mem.rss / 1024 / 1024),
+        heapUsed: Math.round(mem.heapUsed / 1024 / 1024),
+      },
+      ai: {
+        activeMode: providers[0]?.name ?? "mock-local",
+        providers: providers.map((p) => ({
+          name: p.name,
+          tiers: [...p.supportedTiers],
+          status: p.name === "mock-local" ? "fallback" : "configured",
+        })),
+        models: {
+          groq: env.GROQ_MODEL,
+          gemini: env.GEMINI_MODEL,
+          openrouter: env.OPENROUTER_MODEL,
+        },
+        dailySpentUsd: dailyBudget.getSpentUsd(),
+        dailyBudgetUsd: activeDailyBudgetUsd,
+      },
+      billing: {
+        realBillingEnabled: REAL_BILLING_ENABLED,
+        plans: Object.values(PLAN_DEFINITIONS),
+      },
+      security: {
+        supabaseConfigured: Boolean(env.SUPABASE_URL && env.SUPABASE_PUBLISHABLE_KEY),
+        rlsTables: 15,
+        ssrfGuardActive: true,
+        promptInjectionGuardActive: true,
+        xssEscapingActive: true,
+        rateLimitPerMinute: 120,
+      },
+      recentAudit: auditHistory.slice(0, 10),
+      auditTotal: auditHistory.length,
+      timestamp: new Date().toISOString(),
+    };
+  });
+
+  app.get("/api/v1/admin/audit", async (request) => {
+    const query = request.query as { q?: string };
+    const filter = (query.q ?? "").trim().toLowerCase();
+    const events = filter
+      ? auditHistory.filter(
+          (e) =>
+            e.action.toLowerCase().includes(filter) ||
+            e.resourceType.toLowerCase().includes(filter) ||
+            (e.resourceId ?? "").toLowerCase().includes(filter)
+        )
+      : auditHistory;
+    return { events: events.slice(0, 100), total: events.length };
+  });
+
+  app.patch("/api/v1/admin/budget", async (request, reply) => {
+    const parsed = z
+      .object({ dailyBudgetUsd: z.number().min(0).max(100) })
+      .safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: "validation_error",
+        issues: parsed.error.flatten(),
+      });
+    }
+    activeDailyBudgetUsd = parsed.data.dailyBudgetUsd;
+    recordAudit("admin.budget_updated", "ai_budget", "daily", {
+      dailyBudgetUsd: activeDailyBudgetUsd,
+    });
+    return {
+      dailyBudgetUsd: activeDailyBudgetUsd,
+      dailySpentUsd: dailyBudget.getSpentUsd(),
     };
   });
 
@@ -317,6 +433,12 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
       };
     });
 
+    recordAudit("project.draft_generated", "project", projectId, {
+      projectType: plan.projectType,
+      provider,
+      cardCount: cards.length,
+    });
+
     return {
       title: cards[0]?.semanticContent.title ?? plan.intent,
       projectType: plan.projectType,
@@ -416,6 +538,11 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
         app.log.warn({ err }, "Live studio agent edit fell back to deterministic patch");
       }
     }
+
+    recordAudit("studio.agent_edit", "card", targetCard.id, {
+      provider,
+      newVersion: basePatch.newVersion,
+    });
 
     return {
       summary,

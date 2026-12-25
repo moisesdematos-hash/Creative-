@@ -77,7 +77,7 @@ const NAV_ITEMS = [
   { label: "Projetos recentes", icon: FolderOpen, active: false, href: "/projects" },
   { label: "Templates", icon: LayoutTemplate, active: false, href: "/studio" },
   { label: "Identidade visual", icon: Palette, active: false, href: "/studio" },
-  { label: "Configurações", icon: Settings, active: false, href: "/projects" },
+  { label: "Administração", icon: Settings, active: false, href: "/admin" },
 ];
 
 export default function HomePage() {
