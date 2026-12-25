@@ -10,6 +10,11 @@ import {
   projectTypeSchema,
   uuidSchema,
 } from "@creative/core-schema";
+import {
+  parseStructuredText,
+  prepareExternalUrlImport,
+  transformDocumentToCards,
+} from "@creative/import-engine";
 import { buildAuditEvent } from "@creative/security";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
@@ -36,6 +41,14 @@ const generateRequestSchema = z.object({
   maxAllowedCredits: z.number().int().min(1).max(500).default(50),
   hasAttachments: z.boolean().optional(),
   includeGeneratedImages: z.boolean().optional(),
+});
+
+const importParseSchema = z.object({
+  content: z.string().min(1).max(200_000).optional(),
+  url: z.string().url().optional(),
+  sourceType: z.enum(["txt", "markdown", "paste", "url"]).default("markdown"),
+  sourceLabel: z.string().trim().min(1).max(120).default("import.md"),
+  targetType: z.enum(["presentation", "document"]).optional(),
 });
 
 export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
@@ -114,6 +127,53 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
       includeGeneratedImages: parsed.data.includeGeneratedImages,
     });
     return { plan };
+  });
+
+  app.post("/api/v1/import/parse", async (request, reply) => {
+    const parsed = importParseSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: "validation_error",
+        issues: parsed.error.flatten(),
+      });
+    }
+
+    if (parsed.data.url) {
+      const check = prepareExternalUrlImport(parsed.data.url);
+      if (!check.ok) {
+        return reply.code(400).send({
+          error: "invalid_import_url",
+          message: check.reason,
+        });
+      }
+      return reply.code(200).send({
+        urlValidated: true,
+        hostname: check.url.hostname,
+      });
+    }
+
+    if (!parsed.data.content) {
+      return reply.code(400).send({
+        error: "missing_content",
+        message: "Fornece conteúdo textual ou um URL válido.",
+      });
+    }
+
+    const document = parseStructuredText({
+      content: parsed.data.content,
+      sourceType: parsed.data.sourceType,
+      sourceLabel: parsed.data.sourceLabel,
+    });
+
+    const cards = parsed.data.targetType
+      ? transformDocumentToCards({
+          projectId: randomUUID(),
+          document,
+          targetType: parsed.data.targetType,
+        })
+      : undefined;
+
+    return { document, cards };
   });
 
   app.post(

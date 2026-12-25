@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escapeHtml, renderPresentationHtml } from "./index.js";
+import { escapeHtml, renderDocumentHtml, renderPresentationHtml } from "./index.js";
 
 describe("renderer", () => {
   it("escapes unsafe HTML characters to prevent XSS", () => {
@@ -36,5 +36,45 @@ describe("renderer", () => {
     expect(html).toContain("layout-hero-centered");
     expect(html).toContain("@page");
     expect(html).toContain("Ponto 1");
+  });
+
+  it("renders editorial A4 HTML document with Table of Contents and chapters", () => {
+    const html = renderDocumentHtml({
+      title: "Relatório Anual",
+      themeSlug: "editorial",
+      cards: [
+        {
+          id: "550e8400-e29b-41d4-a716-446655440000",
+          projectId: "550e8400-e29b-41d4-a716-446655440001",
+          orderIndex: 0,
+          cardType: "cover",
+          layoutId: "hero-centered",
+          semanticContent: { title: "Relatório Anual" },
+          styleOverrides: {},
+          schemaVersion: 1,
+          updatedAt: new Date().toISOString(),
+        },
+        {
+          id: "550e8400-e29b-41d4-a716-446655440002",
+          projectId: "550e8400-e29b-41d4-a716-446655440001",
+          orderIndex: 1,
+          cardType: "content",
+          layoutId: "editorial-stack",
+          semanticContent: {
+            title: "Sumário Executivo",
+            body: "Síntese objetiva dos resultados.",
+            sourceRefs: ["relatorio.md#sec-1"],
+          },
+          styleOverrides: {},
+          schemaVersion: 1,
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+    });
+
+    expect(html).toContain("size: A4;");
+    expect(html).toContain("<h2>Índice</h2>");
+    expect(html).toContain("Sumário Executivo");
+    expect(html).toContain("Fontes: relatorio.md#sec-1");
   });
 });

@@ -185,3 +185,128 @@ export function renderPresentationHtml(input: RenderPresentationHtmlInput): stri
 </body>
 </html>`;
 }
+
+/**
+ * Generates an A4 editorial HTML document with cover, automatic Table of Contents,
+ * chapters, headers/footers and print-ready @page rules.
+ */
+export function renderDocumentHtml(input: RenderPresentationHtmlInput): string {
+  const theme = getThemeBySlug(input.themeSlug);
+  const vars = themeToCssVariables(theme.tokens);
+  const cssVarBlock = Object.entries(vars)
+    .map(([k, v]) => `${k}: ${escapeHtml(v)};`)
+    .join("\n      ");
+
+  const tocItems = input.cards
+    .filter((c) => c.cardType !== "cover")
+    .map(
+      (c, i) =>
+        `<li><a href="#chapter-${i + 1}">${i + 1}. ${escapeHtml(c.semanticContent.title ?? `Secção ${i + 1}`)}</a></li>`
+    )
+    .join("\n      ");
+
+  const chaptersHtml = input.cards
+    .filter((c) => c.cardType !== "cover")
+    .map((c, i) => {
+      const paragraphs = (c.semanticContent.body ?? "")
+        .split(/\n{2,}/)
+        .filter(Boolean)
+        .map((p) => `<p>${escapeHtml(p)}</p>`)
+        .join("\n      ");
+      const bullets =
+        c.semanticContent.bullets && c.semanticContent.bullets.length > 0
+          ? `<ul>${c.semanticContent.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join("")}</ul>`
+          : "";
+      const refs =
+        c.semanticContent.sourceRefs && c.semanticContent.sourceRefs.length > 0
+          ? `<footer class="refs">Fontes: ${c.semanticContent.sourceRefs.map(escapeHtml).join(", ")}</footer>`
+          : "";
+
+      return `<article class="chapter" id="chapter-${i + 1}">
+      <span class="chapter-num">Capítulo ${i + 1}</span>
+      <h2>${escapeHtml(c.semanticContent.title ?? `Secção ${i + 1}`)}</h2>
+      ${paragraphs}
+      ${bullets}
+      ${refs}
+    </article>`;
+    })
+    .join("\n    ");
+
+  return `<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(input.title)} — CREATIVE Document</title>
+  <style>
+    :root {
+      ${cssVarBlock}
+    }
+    @page {
+      size: A4;
+      margin: 20mm 18mm;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 820px;
+      padding: 40px 24px;
+      font-family: var(--creative-font-body), Georgia, serif;
+      background: var(--creative-bg);
+      color: var(--creative-text);
+      line-height: 1.65;
+    }
+    .cover {
+      padding: 80px 0 60px;
+      border-bottom: 2px solid var(--creative-surface);
+      page-break-after: always;
+    }
+    .cover h1 {
+      font-family: var(--creative-font-heading), system-ui, sans-serif;
+      font-size: 44px;
+      margin: 0 0 12px;
+      line-height: 1.15;
+    }
+    .toc {
+      margin: 32px 0 48px;
+      padding: 24px;
+      background: var(--creative-surface);
+      border-radius: var(--creative-radius);
+    }
+    .toc h2 { margin: 0 0 12px; font-size: 18px; }
+    .toc ol { margin: 0; padding-left: 18px; }
+    .toc a { color: var(--creative-text); text-decoration: none; }
+    .chapter { margin-bottom: 48px; }
+    .chapter-num {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--creative-accent);
+    }
+    .chapter h2 {
+      font-family: var(--creative-font-heading), system-ui, sans-serif;
+      font-size: 28px;
+      margin: 6px 0 16px;
+    }
+    .refs {
+      margin-top: 16px;
+      font-size: 12px;
+      color: var(--creative-muted);
+    }
+  </style>
+</head>
+<body>
+  <header class="cover">
+    <h1>${escapeHtml(input.title)}</h1>
+    <p>Produzido com CREATIVE · Tema ${escapeHtml(theme.name)}</p>
+  </header>
+  <nav class="toc">
+    <h2>Índice</h2>
+    <ol>
+      ${tocItems}
+    </ol>
+  </nav>
+  <main>
+    ${chaptersHtml}
+  </main>
+</body>
+</html>`;
+}
