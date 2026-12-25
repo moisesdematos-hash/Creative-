@@ -14,6 +14,8 @@ import type {
   SemanticContent,
 } from "@creative/core-schema";
 
+export * from "./design-agent.js";
+
 export type ContentDensity = "concise" | "balanced" | "detailed";
 
 export interface CreativePlan {

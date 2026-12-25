@@ -1,5 +1,6 @@
 "use client";
 
+import { applyDesignAgentInstruction } from "@creative/ai-orchestrator/design-agent";
 import {
   addCard,
   duplicateCard,
@@ -118,6 +119,9 @@ export default function StudioPage() {
   const [advancedMode, setAdvancedMode] = useState(false);
   const [presenting, setPresenting] = useState(false);
   const [savedLabel, setSavedLabel] = useState("Guardado");
+  const [versionNumber, setVersionNumber] = useState(1);
+  const [agentInput, setAgentInput] = useState("");
+  const [agentMessage, setAgentMessage] = useState<string | null>(null);
 
   // Load draft handed off from Home or previous session
   useEffect(() => {
@@ -246,6 +250,27 @@ export default function StudioPage() {
     setSelectedIndex(target);
   }
 
+  function handleAgentSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!agentInput.trim()) return;
+    const result = applyDesignAgentInstruction({
+      instruction: agentInput.trim(),
+      cards,
+      themeSlug,
+      selectedCardId: activeCard.id,
+      currentVersion: versionNumber,
+    });
+    if (result.newThemeSlug !== themeSlug) {
+      setThemeSlug(result.newThemeSlug);
+    }
+    if (result.affectedCardIds.length > 0) {
+      commitCards(result.cards);
+    }
+    setVersionNumber(result.newVersion);
+    setAgentMessage(`v${result.newVersion}: ${result.summary}`);
+    setAgentInput("");
+  }
+
   if (presenting) {
     return (
       <div
@@ -358,7 +383,7 @@ export default function StudioPage() {
             aria-label="Título do projeto"
           />
           <span className="hidden text-xs text-neutral-400 sm:inline">
-            {savedLabel}
+            v{versionNumber} · {savedLabel}
           </span>
         </div>
 
@@ -603,6 +628,33 @@ export default function StudioPage() {
         {/* Right Pane: Properties */}
         <aside className="hidden w-64 shrink-0 overflow-y-auto border-l border-neutral-200 bg-white p-4 lg:block">
           <div className="space-y-6">
+            <div>
+              <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                <Sparkles className="h-3.5 w-3.5" />
+                Assistente IA
+              </h3>
+              <form onSubmit={handleAgentSubmit} className="space-y-2">
+                <textarea
+                  rows={2}
+                  value={agentInput}
+                  onChange={(e) => setAgentInput(e.target.value)}
+                  placeholder='Ex.: "Melhora apenas a capa", "Estilo luxo", "Reduz o texto"'
+                  className="w-full resize-none rounded-lg border border-neutral-200 p-2 text-xs focus:border-neutral-500 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="w-full rounded-lg bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-neutral-800"
+                >
+                  Aplicar alteração
+                </button>
+              </form>
+              {agentMessage && (
+                <p className="mt-2 rounded-lg bg-neutral-50 px-2.5 py-2 text-[11px] text-neutral-700">
+                  {agentMessage}
+                </p>
+              )}
+            </div>
+
             <div>
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
                 Tema visual

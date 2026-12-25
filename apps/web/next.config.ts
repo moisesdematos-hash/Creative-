@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
     "@creative/design-system",
     "@creative/card-engine",
     "@creative/renderer",
+    "@creative/ai-orchestrator",
   ],
 };
 

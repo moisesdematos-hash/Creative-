@@ -10,6 +10,7 @@
     "clean": "node -e \"require('fs').rmSync('.next',{recursive:true,force:true})\""
   },
   "dependencies": {
+    "@creative/ai-orchestrator": "workspace:*",
     "@creative/card-engine": "workspace:*",
     "@creative/core-schema": "workspace:*",
     "@creative/design-system": "workspace:*",

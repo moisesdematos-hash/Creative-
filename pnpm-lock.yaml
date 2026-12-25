@@ -72,6 +72,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@creative/ai-orchestrator':
+        specifier: workspace:*
+        version: link:../../packages/ai-orchestrator
       '@creative/card-engine':
         specifier: workspace:*
         version: link:../../packages/card-engine
