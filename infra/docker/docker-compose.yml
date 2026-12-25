@@ -1,0 +1,14 @@
+# Optional local services for Fase 2+ (Creative Orchestrator queues)
+# Database, Auth and Storage are hosted on the dedicated Supabase project.
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: creative-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - creative_redis_data:/data
+    restart: unless-stopped
+
+volumes:
+  creative_redis_data:

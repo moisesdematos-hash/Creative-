@@ -1,0 +1,22 @@
+{
+  "name": "creative-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CREATIVE — Independent AI Creative Platform (Monorepo)",
+  "packageManager": "pnpm@11.10.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "clean": "turbo run clean"
+  },
+  "devDependencies": {
+    "turbo": "2.5.4",
+    "typescript": "5.8.3",
+    "vitest": "3.2.4"
+  }
+}
