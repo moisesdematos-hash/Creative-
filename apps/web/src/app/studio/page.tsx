@@ -18,12 +18,17 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Bold,
   CloudUpload,
   Copy,
   Download,
+  Eye,
   FileDown,
   Globe,
+  GripVertical,
+  Highlighter,
   ImagePlus,
+  Italic,
   Play,
   Plus,
   Redo2,
@@ -35,6 +40,7 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CoverBackdrop, MetricsBarChart } from "@/components/card-visuals";
+import { RichText } from "@/components/rich-text";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 
@@ -135,6 +141,9 @@ export default function StudioPage() {
   const [exportingPdf, setExportingPdf] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [previewRichText, setPreviewRichText] = useState(false);
 
   // Load draft handed off from Home or previous session
   useEffect(() => {
@@ -423,6 +432,17 @@ export default function StudioPage() {
     if (target < 0 || target >= cards.length) return;
     commitCards(reorderCards(cards, selectedIndex, target));
     setSelectedIndex(target);
+  }
+
+  function applyInlineFormat(token: "**" | "*" | "==") {
+    const current = activeCard.semanticContent.subtitle ?? "";
+    const wrapped = current.trim()
+      ? `${current} ${token}destaque${token}`
+      : `${token}destaque${token}`;
+    commitCards(
+      updateCardContent(cards, activeCard.id, { subtitle: wrapped })
+    );
+    setAgentMessage(`Formatação (${token === "**" ? "negrito" : token === "*" ? "itálico" : "destaque"}) aplicada ao subtítulo.`);
   }
 
   async function handleAgentSubmit(e: React.FormEvent) {
@@ -834,24 +854,53 @@ export default function StudioPage() {
 
           <div className="flex-1 space-y-2 overflow-y-auto pr-1">
             {cards.map((card, i) => (
-              <button
+              <div
                 key={card.id}
-                type="button"
+                draggable
+                onDragStart={() => setDragIndex(i)}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (dragOverIndex !== i) setDragOverIndex(i);
+                }}
+                onDragLeave={() => {
+                  if (dragOverIndex === i) setDragOverIndex(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragIndex !== null && dragIndex !== i) {
+                    commitCards(reorderCards(cards, dragIndex, i));
+                    setSelectedIndex(i);
+                  }
+                  setDragIndex(null);
+                  setDragOverIndex(null);
+                }}
+                onDragEnd={() => {
+                  setDragIndex(null);
+                  setDragOverIndex(null);
+                }}
                 onClick={() => setSelectedIndex(i)}
-                className={`w-full rounded-xl border p-2.5 text-left transition ${
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") setSelectedIndex(i);
+                }}
+                className={`flex cursor-grab items-start gap-2 rounded-xl border p-2.5 text-left transition active:cursor-grabbing ${
                   i === selectedIndex
-                    ? "border-neutral-900 bg-neutral-50"
+                    ? "border-orange-500 bg-orange-500/10"
                     : "border-neutral-200 hover:border-neutral-400"
-                }`}
+                } ${dragOverIndex === i && dragIndex !== i ? "ring-2 ring-orange-500" : ""}`}
               >
-                <div className="flex items-center justify-between text-[10px] text-neutral-400">
-                  <span>{i + 1}</span>
-                  <span>{card.cardType}</span>
+                <GripVertical className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-40" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between text-[10px] opacity-60">
+                    <span>{i + 1}</span>
+                    <span>{card.cardType}</span>
+                  </div>
+                  <p className="mt-1 truncate text-xs font-medium">
+                    {card.semanticContent.title ?? `Slide ${i + 1}`}
+                  </p>
                 </div>
-                <p className="mt-1 truncate text-xs font-medium text-neutral-900">
-                  {card.semanticContent.title ?? `Slide ${i + 1}`}
-                </p>
-              </button>
+              </div>
             ))}
           </div>
 
@@ -895,7 +944,54 @@ export default function StudioPage() {
         </aside>
 
         {/* Center Canvas */}
-        <main className="flex flex-1 items-start justify-center overflow-auto p-6 sm:p-8">
+        <main className="flex flex-1 flex-col items-center justify-start gap-3 overflow-auto p-6 sm:p-8">
+          {/* Inline Rich Formatting Toolbar */}
+          <div
+            className="flex items-center gap-1 rounded-xl border px-2 py-1 text-xs shadow-sm"
+            style={{
+              borderColor: "var(--border)",
+              backgroundColor: "var(--bg-elevated)",
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => applyInlineFormat("**")}
+              className="btn-press rounded-lg p-1.5 hover:opacity-80"
+              title="Inserir negrito (**texto**)"
+            >
+              <Bold className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => applyInlineFormat("*")}
+              className="btn-press rounded-lg p-1.5 hover:opacity-80"
+              title="Inserir itálico (*texto*)"
+            >
+              <Italic className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => applyInlineFormat("==")}
+              className="btn-press rounded-lg p-1.5 hover:opacity-80"
+              title="Inserir destaque (==texto==)"
+            >
+              <Highlighter className="h-3.5 w-3.5" />
+            </button>
+            <span className="mx-1 h-4 w-px" style={{ backgroundColor: "var(--border)" }} />
+            <button
+              type="button"
+              onClick={() => setPreviewRichText((v) => !v)}
+              className="btn-press inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium"
+              style={{
+                backgroundColor: previewRichText ? "var(--accent-soft)" : "transparent",
+                color: previewRichText ? "var(--accent-soft-fg)" : "var(--fg-muted)",
+              }}
+            >
+              <Eye className="h-3.5 w-3.5" />
+              {previewRichText ? "Editar" : "Pré-visualizar"}
+            </button>
+          </div>
+
           <div
             className="relative min-h-[420px] w-full max-w-4xl overflow-hidden rounded-2xl border border-neutral-200/80 p-8 shadow-sm transition-colors sm:p-12"
             style={{
@@ -926,24 +1022,40 @@ export default function StudioPage() {
                 }}
               />
 
-              <textarea
-                rows={2}
-                value={activeCard.semanticContent.subtitle ?? ""}
-                onChange={(e) =>
-                  commitCards(
-                    updateCardContent(cards, activeCard.id, {
-                      subtitle: e.target.value,
-                    })
-                  )
-                }
-                placeholder="Adiciona um subtítulo..."
-                className="mt-2 w-full resize-none bg-transparent text-base leading-relaxed focus:outline-none sm:text-lg"
-                style={{
-                  color: activeTheme.tokens.colors.mutedText,
-                  textAlign:
-                    activeCard.layoutId === "hero-centered" ? "center" : "left",
-                }}
-              />
+              {previewRichText ? (
+                <p
+                  className="mt-2 text-base leading-relaxed sm:text-lg"
+                  style={{
+                    color: activeTheme.tokens.colors.mutedText,
+                    textAlign:
+                      activeCard.layoutId === "hero-centered" ? "center" : "left",
+                  }}
+                >
+                  <RichText
+                    text={activeCard.semanticContent.subtitle ?? ""}
+                    accentColor={activeTheme.tokens.colors.accent}
+                  />
+                </p>
+              ) : (
+                <textarea
+                  rows={2}
+                  value={activeCard.semanticContent.subtitle ?? ""}
+                  onChange={(e) =>
+                    commitCards(
+                      updateCardContent(cards, activeCard.id, {
+                        subtitle: e.target.value,
+                      })
+                    )
+                  }
+                  placeholder="Adiciona um subtítulo... (**negrito**, *itálico*, ==destaque==)"
+                  className="mt-2 w-full resize-none bg-transparent text-base leading-relaxed focus:outline-none sm:text-lg"
+                  style={{
+                    color: activeTheme.tokens.colors.mutedText,
+                    textAlign:
+                      activeCard.layoutId === "hero-centered" ? "center" : "left",
+                  }}
+                />
+              )}
 
               {typeof activeCard.styleOverrides?.imageUrl === "string" && (
                 <div className="mt-4 overflow-hidden rounded-xl border border-neutral-500/20">
