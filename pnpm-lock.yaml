@@ -26,6 +26,9 @@ importers:
       '@creative/ai-orchestrator':
         specifier: workspace:*
         version: link:../../packages/ai-orchestrator
+      '@creative/billing-core':
+        specifier: workspace:*
+        version: link:../../packages/billing-core
       '@creative/core-schema':
         specifier: workspace:*
         version: link:../../packages/core-schema
@@ -184,6 +187,19 @@ importers:
       '@types/node':
         specifier: 22.15.29
         version: 22.15.29
+      typescript:
+        specifier: 5.8.3
+        version: 5.8.3
+      vitest:
+        specifier: 3.2.4
+        version: 3.2.4(@types/node@22.15.29)(jiti@1.21.7)(tsx@4.19.4)(yaml@2.9.1)
+
+  packages/billing-core:
+    dependencies:
+      '@creative/core-schema':
+        specifier: workspace:*
+        version: link:../core-schema
+    devDependencies:
       typescript:
         specifier: 5.8.3
         version: 5.8.3

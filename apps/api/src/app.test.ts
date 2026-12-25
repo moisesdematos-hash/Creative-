@@ -138,4 +138,14 @@ describe("creative-api", () => {
     expect(pubUnauth.statusCode).toBe(401);
     await app.close();
   });
+
+  it("exposes plan catalog with realBillingEnabled set to false", async () => {
+    const app = await buildApp(testEnv);
+    const res = await app.inject({ method: "GET", url: "/api/v1/plans" });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.realBillingEnabled).toBe(false);
+    expect(body.plans).toHaveLength(4);
+    await app.close();
+  });
 });

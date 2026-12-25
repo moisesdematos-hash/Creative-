@@ -4,6 +4,7 @@ import {
   interpretCreativePrompt,
   runGenerationPipeline,
 } from "@creative/ai-orchestrator";
+import { PLAN_DEFINITIONS, REAL_BILLING_ENABLED } from "@creative/billing-core";
 import {
   cardSchema,
   createProjectInputSchema,
@@ -121,6 +122,13 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
       version: "0.2.0",
       aiMode: "mock-local",
       timestamp: new Date().toISOString(),
+    };
+  });
+
+  app.get("/api/v1/plans", async () => {
+    return {
+      realBillingEnabled: REAL_BILLING_ENABLED,
+      plans: Object.values(PLAN_DEFINITIONS),
     };
   });
 

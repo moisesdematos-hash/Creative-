@@ -14,6 +14,7 @@
   "dependencies": {
     "@creative/ai-gateway": "workspace:*",
     "@creative/ai-orchestrator": "workspace:*",
+    "@creative/billing-core": "workspace:*",
     "@creative/core-schema": "workspace:*",
     "@creative/import-engine": "workspace:*",
     "@creative/renderer": "workspace:*",
