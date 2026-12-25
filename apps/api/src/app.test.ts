@@ -230,4 +230,37 @@ describe("creative-api", () => {
     expect(read2.statusCode).toBe(404);
     await app.close();
   });
+
+  it("generates a real PDF buffer via headless Chromium on POST /api/v1/export/pdf", async () => {
+    const app = await buildApp(testEnv);
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/export/pdf",
+      payload: {
+        title: "Pitch PDF Real",
+        themeSlug: "corporativo",
+        format: "presentation",
+        cards: [
+          {
+            id: "550e8400-e29b-41d4-a716-446655440000",
+            projectId: "550e8400-e29b-41d4-a716-446655440001",
+            orderIndex: 0,
+            cardType: "cover",
+            layoutId: "hero-centered",
+            semanticContent: {
+              title: "Pitch PDF Real",
+              subtitle: "Exportação via Chromium headless",
+            },
+            styleOverrides: {},
+            schemaVersion: 1,
+            updatedAt: new Date().toISOString(),
+          },
+        ],
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-type"]).toContain("application/pdf");
+    expect(res.rawPayload.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+    await app.close();
+  }, 30000);
 });

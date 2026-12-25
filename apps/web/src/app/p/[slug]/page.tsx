@@ -6,6 +6,7 @@ import { Eye, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { CoverBackdrop, MetricsBarChart } from "@/components/card-visuals";
 
 interface PublicPublication {
   slug: string;
@@ -101,13 +102,7 @@ export default function PublicDeckPage() {
                 borderColor: "rgba(148,163,184,0.22)",
               }}
             >
-              {isCover && (
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full opacity-20 blur-3xl"
-                  style={{ backgroundColor: theme.tokens.colors.accent }}
-                />
-              )}
+              {isCover && <CoverBackdrop theme={theme} />}
 
               <span
                 className="absolute right-6 top-5 font-mono text-xs opacity-60"
@@ -142,27 +137,30 @@ export default function PublicDeckPage() {
               )}
 
               {card.semanticContent.metrics && card.semanticContent.metrics.length > 0 && (
-                <div className="relative mt-8 grid gap-4 sm:grid-cols-3">
-                  {card.semanticContent.metrics.map((m, mi) => (
-                    <div
-                      key={mi}
-                      className="rounded-2xl p-6"
-                      style={{
-                        backgroundColor: theme.tokens.colors.surface,
-                        borderTop: `3px solid ${theme.tokens.colors.accent}`,
-                      }}
-                    >
-                      <p className="text-3xl font-extrabold" style={{ color: theme.tokens.colors.accent }}>
-                        {m.value}
-                      </p>
-                      <p className="mt-1 text-sm font-medium">{m.label}</p>
-                      {m.delta && (
-                        <p className="mt-1 text-xs" style={{ color: theme.tokens.colors.mutedText }}>
-                          {m.delta}
+                <div className="relative">
+                  <div className="mt-8 grid gap-4 sm:grid-cols-3">
+                    {card.semanticContent.metrics.map((m, mi) => (
+                      <div
+                        key={mi}
+                        className="rounded-2xl p-6"
+                        style={{
+                          backgroundColor: theme.tokens.colors.surface,
+                          borderTop: `3px solid ${theme.tokens.colors.accent}`,
+                        }}
+                      >
+                        <p className="text-3xl font-extrabold" style={{ color: theme.tokens.colors.accent }}>
+                          {m.value}
                         </p>
-                      )}
-                    </div>
-                  ))}
+                        <p className="mt-1 text-sm font-medium">{m.label}</p>
+                        {m.delta && (
+                          <p className="mt-1 text-xs" style={{ color: theme.tokens.colors.mutedText }}>
+                            {m.delta}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  <MetricsBarChart metrics={card.semanticContent.metrics} theme={theme} />
                 </div>
               )}
 

@@ -31,6 +31,10 @@ import {
 import { exportPresentationToPptxBuffer } from "@creative/renderer/pptx";
 import { extractTextFromUploadedFile } from "./file-extract.js";
 import {
+  renderHtmlToPdfBuffer,
+  renderHtmlToPngBuffer,
+} from "./headless-export.js";
+import {
   parseStructuredText,
   prepareExternalUrlImport,
   transformDocumentToCards,
@@ -723,6 +727,97 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
       .header("Content-Type", "image/svg+xml; charset=utf-8")
       .header("Content-Disposition", 'attachment; filename="creative-diagram.svg"')
       .send(svg);
+  });
+
+  app.post("/api/v1/export/pdf", async (request, reply) => {
+    const parsed = exportRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: "validation_error",
+        issues: parsed.error.flatten(),
+      });
+    }
+    const report = validateProjectForExport(parsed.data);
+    if (!report.valid) {
+      return reply.code(422).send({
+        error: "export_validation_failed",
+        report,
+      });
+    }
+
+    try {
+      const html =
+        parsed.data.format === "document"
+          ? renderDocumentHtml(parsed.data)
+          : renderPresentationHtml(parsed.data);
+      const buffer = await renderHtmlToPdfBuffer({
+        html,
+        format: parsed.data.format === "document" ? "A4" : "slides",
+        widthPx: 1280,
+        heightPx: 720,
+      });
+      const filename =
+        parsed.data.title
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "") || "creative";
+
+      recordAudit("export.pdf_generated", "export", filename, {
+        format: parsed.data.format,
+        bytes: buffer.byteLength,
+      });
+
+      return reply
+        .header("Content-Type", "application/pdf")
+        .header("Content-Disposition", `attachment; filename="${filename}.pdf"`)
+        .send(buffer);
+    } catch (err) {
+      app.log.error({ err }, "Headless PDF export failed");
+      return reply.code(500).send({
+        error: "pdf_export_failed",
+        message: err instanceof Error ? err.message : "Erro ao gerar PDF.",
+      });
+    }
+  });
+
+  app.post("/api/v1/export/png", async (request, reply) => {
+    const parsed = exportRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: "validation_error",
+        issues: parsed.error.flatten(),
+      });
+    }
+    try {
+      const isSocial = parsed.data.format === "social";
+      const html = isSocial
+        ? renderSocialCarouselHtml({
+            ...parsed.data,
+            presetId: parsed.data.socialPresetId,
+          })
+        : renderPresentationHtml({
+            ...parsed.data,
+            cards: parsed.data.cards.slice(0, 1),
+          });
+      const buffer = await renderHtmlToPngBuffer({
+        html,
+        widthPx: isSocial ? 1080 : 1280,
+        heightPx: isSocial ? (parsed.data.socialPresetId === "instagram-story" ? 1920 : parsed.data.socialPresetId === "instagram-square" ? 1080 : 1350) : 720,
+      });
+      recordAudit("export.png_generated", "export", parsed.data.title, {
+        bytes: buffer.byteLength,
+      });
+      return reply
+        .header("Content-Type", "image/png")
+        .header("Content-Disposition", 'attachment; filename="creative-slide.png"')
+        .send(buffer);
+    } catch (err) {
+      app.log.error({ err }, "Headless PNG export failed");
+      return reply.code(500).send({
+        error: "png_export_failed",
+        message: err instanceof Error ? err.message : "Erro ao gerar PNG.",
+      });
+    }
   });
 
   app.post("/api/v1/export/validate", async (request, reply) => {

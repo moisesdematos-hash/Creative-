@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { CoverBackdrop, MetricsBarChart } from "@/components/card-visuals";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 
@@ -131,6 +132,7 @@ export default function StudioPage() {
   const [agentMessage, setAgentMessage] = useState<string | null>(null);
   const [cloudSaving, setCloudSaving] = useState(false);
   const [exportingPptx, setExportingPptx] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
 
@@ -260,6 +262,33 @@ export default function StudioPage() {
       setSavedLabel("Link revogado");
     } catch {
       setSavedLabel("Erro revogar");
+    }
+  }
+
+  async function handleExportPdf() {
+    if (exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      const apiBase =
+        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+      const res = await fetch(`${apiBase}/api/v1/export/pdf`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, themeSlug, cards, format: "presentation" }),
+      });
+      if (!res.ok) throw new Error("Falha ao exportar PDF.");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "creative"}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setSavedLabel("PDF exportado");
+    } catch {
+      setSavedLabel("Erro PDF");
+    } finally {
+      setExportingPdf(false);
     }
   }
 
@@ -716,11 +745,13 @@ export default function StudioPage() {
 
           <button
             type="button"
-            onClick={handleExportHtml}
-            className="hidden items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-800 hover:bg-neutral-50 sm:inline-flex"
+            disabled={exportingPdf}
+            onClick={() => void handleExportPdf()}
+            className="hidden items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-800 hover:bg-neutral-50 disabled:opacity-60 sm:inline-flex"
+            title="Exportar PDF real (Chromium headless)"
           >
             <Download className="h-3.5 w-3.5" />
-            HTML/PDF
+            {exportingPdf ? "A gerar PDF..." : "PDF"}
           </button>
 
           <button
@@ -866,13 +897,17 @@ export default function StudioPage() {
         {/* Center Canvas */}
         <main className="flex flex-1 items-start justify-center overflow-auto p-6 sm:p-8">
           <div
-            className="min-h-[420px] w-full max-w-4xl rounded-2xl border border-neutral-200/80 p-8 shadow-sm transition-colors sm:p-12"
+            className="relative min-h-[420px] w-full max-w-4xl overflow-hidden rounded-2xl border border-neutral-200/80 p-8 shadow-sm transition-colors sm:p-12"
             style={{
               backgroundColor: activeTheme.tokens.colors.background,
               color: activeTheme.tokens.colors.text,
             }}
           >
-            <div className="flex flex-col justify-center">
+            {(activeCard.cardType === "cover" ||
+              activeCard.layoutId === "hero-centered") && (
+              <CoverBackdrop theme={activeTheme} />
+            )}
+            <div className="relative flex flex-col justify-center">
               <textarea
                 rows={2}
                 value={activeCard.semanticContent.title ?? ""}
@@ -922,34 +957,40 @@ export default function StudioPage() {
 
               {activeCard.semanticContent.metrics &&
                 activeCard.semanticContent.metrics.length > 0 && (
-                  <div className="mt-5 grid gap-3 sm:grid-cols-3">
-                    {activeCard.semanticContent.metrics.map((m, mi) => (
-                      <div
-                        key={mi}
-                        className="rounded-xl p-4"
-                        style={{
-                          backgroundColor: activeTheme.tokens.colors.surface,
-                          borderTop: `3px solid ${activeTheme.tokens.colors.accent}`,
-                        }}
-                      >
-                        <p
-                          className="text-2xl font-extrabold"
-                          style={{ color: activeTheme.tokens.colors.accent }}
+                  <>
+                    <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                      {activeCard.semanticContent.metrics.map((m, mi) => (
+                        <div
+                          key={mi}
+                          className="rounded-xl p-4"
+                          style={{
+                            backgroundColor: activeTheme.tokens.colors.surface,
+                            borderTop: `3px solid ${activeTheme.tokens.colors.accent}`,
+                          }}
                         >
-                          {m.value}
-                        </p>
-                        <p className="mt-0.5 text-xs font-medium">{m.label}</p>
-                        {m.delta && (
                           <p
-                            className="mt-0.5 text-[11px]"
-                            style={{ color: activeTheme.tokens.colors.mutedText }}
+                            className="text-2xl font-extrabold"
+                            style={{ color: activeTheme.tokens.colors.accent }}
                           >
-                            {m.delta}
+                            {m.value}
                           </p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
+                          <p className="mt-0.5 text-xs font-medium">{m.label}</p>
+                          {m.delta && (
+                            <p
+                              className="mt-0.5 text-[11px]"
+                              style={{ color: activeTheme.tokens.colors.mutedText }}
+                            >
+                              {m.delta}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                    <MetricsBarChart
+                      metrics={activeCard.semanticContent.metrics}
+                      theme={activeTheme}
+                    />
+                  </>
                 )}
 
               <div
@@ -1088,7 +1129,14 @@ export default function StudioPage() {
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
                 Outros formatos
               </h3>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleExportHtml}
+                  className="rounded-lg border border-neutral-200 px-2 py-1.5 text-[11px] font-medium text-neutral-700 hover:bg-neutral-50"
+                >
+                  HTML Deck
+                </button>
                 <button
                   type="button"
                   onClick={() => void handleExportFormat("document")}
