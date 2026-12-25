@@ -2,9 +2,9 @@
 
 import type { Card } from "@creative/core-schema";
 import { getThemeBySlug } from "@creative/design-system";
-import { Eye, Sparkles } from "lucide-react";
+import { Check, Copy, Eye, Share2, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CoverBackdrop, MetricsBarChart } from "@/components/card-visuals";
 
@@ -19,9 +19,38 @@ interface PublicPublication {
 
 export default function PublicDeckPage() {
   const params = useParams<{ slug: string }>();
+  const router = useRouter();
   const [pub, setPub] = useState<PublicPublication | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  function handleCopyLink() {
+    if (typeof window === "undefined") return;
+    void navigator.clipboard.writeText(window.location.href).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    });
+  }
+
+  function handleDuplicateToStudio() {
+    if (!pub) return;
+    window.localStorage.setItem(
+      "creative.studio.draft.v1",
+      JSON.stringify({
+        title: `${pub.title} (Cópia)`,
+        themeSlug: pub.themeSlug,
+        cards: pub.cards,
+      })
+    );
+    router.push("/studio");
+  }
+
+  const shareUrl =
+    typeof window !== "undefined" ? encodeURIComponent(window.location.href) : "";
+  const shareText = pub
+    ? encodeURIComponent(`Vê "${pub.title}" criado no CREATIVE: `)
+    : "";
 
   useEffect(() => {
     const slug = params?.slug;
@@ -72,7 +101,7 @@ export default function PublicDeckPage() {
         color: theme.tokens.colors.text,
       }}
     >
-      <header className="mx-auto mb-8 flex max-w-5xl items-center justify-between gap-4">
+      <header className="mx-auto mb-8 flex max-w-5xl flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-lg font-bold tracking-tight">{pub.title}</h1>
           <p className="flex items-center gap-1.5 text-xs" style={{ color: theme.tokens.colors.mutedText }}>
@@ -80,13 +109,53 @@ export default function PublicDeckPage() {
             {pub.viewCount} visualizações · Tema {theme.name}
           </p>
         </div>
-        <Link
-          href="/landing"
-          className="btn-brand inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          Criar com CREATIVE
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleCopyLink}
+            className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition hover:opacity-80"
+            style={{
+              borderColor: "rgba(148,163,184,0.35)",
+              backgroundColor: theme.tokens.colors.background,
+            }}
+          >
+            {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied ? "Copiado!" : "Copiar link"}
+          </button>
+          <a
+            href={`https://wa.me/?text=${shareText}${shareUrl}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition hover:opacity-80"
+            style={{
+              borderColor: "rgba(148,163,184,0.35)",
+              backgroundColor: theme.tokens.colors.background,
+            }}
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            WhatsApp
+          </a>
+          <a
+            href={`https://www.linkedin.com/sharing/share-offsite/?url=${shareUrl}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition hover:opacity-80"
+            style={{
+              borderColor: "rgba(148,163,184,0.35)",
+              backgroundColor: theme.tokens.colors.background,
+            }}
+          >
+            LinkedIn
+          </a>
+          <button
+            type="button"
+            onClick={handleDuplicateToStudio}
+            className="btn-brand inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Duplicar no meu Studio
+          </button>
+        </div>
       </header>
 
       <main className="mx-auto max-w-5xl space-y-6">

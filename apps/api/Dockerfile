@@ -1,0 +1,15 @@
+FROM node:22-slim AS base
+RUN corepack enable && corepack prepare pnpm@11.10.0 --activate
+WORKDIR /app
+
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml turbo.json tsconfig.base.json ./
+COPY packages ./packages
+COPY apps/api ./apps/api
+
+RUN pnpm install --frozen-lockfile
+RUN pnpm --filter @creative/api... build
+
+WORKDIR /app/apps/api
+ENV NODE_ENV=production
+EXPOSE 4000
+CMD ["node", "dist/server.js"]
