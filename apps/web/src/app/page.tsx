@@ -72,6 +72,7 @@ const SUGGESTIONS = [
 
 const NAV_ITEMS = [
   { label: "Início", icon: Home, active: true, href: "/" },
+  { label: "Landing Page", icon: Globe, active: false, href: "/landing" },
   { label: "Projetos recentes", icon: FolderOpen, active: false, href: "/projects" },
   { label: "Templates", icon: LayoutTemplate, active: false, href: "/studio" },
   { label: "Identidade visual", icon: Palette, active: false, href: "/studio" },

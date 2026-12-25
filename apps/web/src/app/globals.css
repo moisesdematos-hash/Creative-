@@ -4,10 +4,138 @@
 
 :root {
   color-scheme: light;
+  --bg: #fafaf9;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #f4f4f5;
+  --fg: #09090b;
+  --fg-muted: #52525b;
+  --fg-subtle: #71717a;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --accent: #18181b;
+  --accent-fg: #fafafa;
+  --wa-bg: #efeae2;
+  --wa-incoming: #ffffff;
+  --wa-outgoing: #d9fdd3;
+  --wa-fg: #111b21;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #09090b;
+  --bg-elevated: #111114;
+  --bg-subtle: #18181b;
+  --fg: #fafafa;
+  --fg-muted: #a1a1aa;
+  --fg-subtle: #71717a;
+  --border: #27272a;
+  --border-strong: #3f3f46;
+  --accent: #fafafa;
+  --accent-fg: #09090b;
+  --wa-bg: #0b141a;
+  --wa-incoming: #202c33;
+  --wa-outgoing: #005c4b;
+  --wa-fg: #e9edef;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background-color: #fafaf9;
-  color: #111827;
+  background-color: var(--bg);
+  color: var(--fg);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+html.theme-transition body,
+html.theme-transition .surface-card,
+html.theme-transition header,
+html.theme-transition button,
+html.theme-transition a {
+  transition:
+    background-color 240ms var(--ease-out),
+    color 240ms var(--ease-out),
+    border-color 240ms var(--ease-out);
+}
+
+.tap-target {
+  touch-action: manipulation;
+}
+
+.btn-press {
+  transition:
+    transform 160ms var(--ease-out),
+    opacity 160ms var(--ease-out),
+    background-color 200ms var(--ease-out),
+    border-color 200ms var(--ease-out);
+}
+
+.btn-press:active {
+  transform: scale(0.98);
+}
+
+.surface-card {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border);
+  transition:
+    transform 220ms var(--ease-out),
+    border-color 220ms var(--ease-out),
+    background-color 220ms var(--ease-out);
+}
+
+.surface-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+}
+
+@keyframes creative-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-enter {
+  animation: creative-enter 420ms var(--ease-out) both;
+}
+
+.animate-enter-delay-1 {
+  animation: creative-enter 460ms var(--ease-out) 60ms both;
+}
+
+.animate-enter-delay-2 {
+  animation: creative-enter 500ms var(--ease-out) 120ms both;
+}
+
+.animate-msg {
+  animation: creative-enter 280ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-enter,
+  .animate-enter-delay-1,
+  .animate-enter-delay-2,
+  .animate-msg {
+    animation: none !important;
+  }
+  .btn-press,
+  .surface-card,
+  html.theme-transition body,
+  html.theme-transition .surface-card,
+  html.theme-transition header,
+  html.theme-transition button,
+  html.theme-transition a {
+    transition: none !important;
+  }
 }
