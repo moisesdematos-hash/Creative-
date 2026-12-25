@@ -21,6 +21,7 @@ import {
   Workflow,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useState } from "react";
 
 interface PlanOutlineItem {
@@ -70,11 +71,11 @@ const SUGGESTIONS = [
 ];
 
 const NAV_ITEMS = [
-  { label: "Início", icon: Home, active: true },
-  { label: "Projetos recentes", icon: FolderOpen, active: false },
-  { label: "Templates", icon: LayoutTemplate, active: false },
-  { label: "Identidade visual", icon: Palette, active: false },
-  { label: "Configurações", icon: Settings, active: false },
+  { label: "Início", icon: Home, active: true, href: "/" },
+  { label: "Projetos recentes", icon: FolderOpen, active: false, href: "/projects" },
+  { label: "Templates", icon: LayoutTemplate, active: false, href: "/studio" },
+  { label: "Identidade visual", icon: Palette, active: false, href: "/studio" },
+  { label: "Configurações", icon: Settings, active: false, href: "/projects" },
 ];
 
 export default function HomePage() {
@@ -207,9 +208,9 @@ export default function HomePage() {
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             return (
-              <button
+              <Link
                 key={item.label}
-                type="button"
+                href={item.href}
                 className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition ${
                   item.active
                     ? "bg-neutral-100 font-medium text-neutral-900"
@@ -218,19 +219,19 @@ export default function HomePage() {
               >
                 <Icon className="h-4 w-4" />
                 {item.label}
-              </button>
+              </Link>
             );
           })}
         </nav>
 
         <div className="mt-auto border-t border-neutral-200 pt-4">
-          <button
-            type="button"
+          <Link
+            href="/login"
             className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-neutral-600 transition hover:bg-neutral-50 hover:text-neutral-900"
           >
             <User className="h-4 w-4" />
-            Perfil do utilizador
-          </button>
+            Entrar / Perfil
+          </Link>
         </div>
       </aside>
 

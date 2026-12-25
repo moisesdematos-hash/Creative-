@@ -18,8 +18,10 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  CloudUpload,
   Copy,
   Download,
+  FileDown,
   Play,
   Plus,
   Redo2,
@@ -30,6 +32,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { createSupabaseBrowserClient } from "@/lib/supabase";
 
 const DRAFT_STORAGE_KEY = "creative.studio.draft.v1";
 const DEFAULT_PROJECT_ID = "550e8400-e29b-41d4-a716-446655440000";
@@ -122,6 +125,8 @@ export default function StudioPage() {
   const [versionNumber, setVersionNumber] = useState(1);
   const [agentInput, setAgentInput] = useState("");
   const [agentMessage, setAgentMessage] = useState<string | null>(null);
+  const [cloudSaving, setCloudSaving] = useState(false);
+  const [exportingPptx, setExportingPptx] = useState(false);
 
   // Load draft handed off from Home or previous session
   useEffect(() => {
@@ -213,6 +218,104 @@ export default function StudioPage() {
     a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "creative"}.html`;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  async function handleExportPptx() {
+    if (exportingPptx) return;
+    setExportingPptx(true);
+    try {
+      const apiBase =
+        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+      const res = await fetch(`${apiBase}/api/v1/export/pptx`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, themeSlug, cards }),
+      });
+      if (!res.ok) throw new Error("Falha ao exportar PPTX.");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "creative"}.pptx`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setSavedLabel("PPTX exportado");
+    } catch {
+      setSavedLabel("Erro PPTX");
+    } finally {
+      setExportingPptx(false);
+    }
+  }
+
+  async function handleSaveCloud() {
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) {
+      setSavedLabel("Supabase off");
+      return;
+    }
+    setCloudSaving(true);
+    try {
+      const { data: userData } = await supabase.auth.getUser();
+      if (!userData.user) {
+        setSavedLabel("Faça login (/login)");
+        return;
+      }
+
+      // Find or create default workspace
+      const { data: workspaces } = await supabase
+        .from("workspaces")
+        .select("id")
+        .limit(1);
+
+      let workspaceId = workspaces?.[0]?.id;
+      if (!workspaceId) {
+        const slug = `ws-${userData.user.id.slice(0, 8)}`;
+        const { data: createdWs, error: wsErr } = await supabase
+          .from("workspaces")
+          .insert({
+            name: "O meu Workspace",
+            slug,
+            created_by: userData.user.id,
+          })
+          .select("id")
+          .single();
+        if (wsErr || !createdWs) throw wsErr ?? new Error("Erro ao criar workspace");
+        workspaceId = createdWs.id;
+      }
+
+      const { data: createdProject, error: projErr } = await supabase
+        .from("projects")
+        .insert({
+          workspace_id: workspaceId,
+          title: title.slice(0, 150) || "Novo Projeto",
+          type: "presentation",
+          status: "ready",
+          aspect_ratio: "16:9",
+          created_by: userData.user.id,
+        })
+        .select("id")
+        .single();
+      if (projErr || !createdProject) throw projErr ?? new Error("Erro ao guardar projeto");
+
+      const cardRows = cards.map((c, idx) => ({
+        workspace_id: workspaceId,
+        project_id: createdProject.id,
+        order_index: idx,
+        card_type: c.cardType,
+        layout_id: c.layoutId,
+        semantic_content_json: c.semanticContent,
+        style_overrides_json: c.styleOverrides ?? {},
+        schema_version: 1,
+      }));
+      const { error: cardsErr } = await supabase.from("cards").insert(cardRows);
+      if (cardsErr) throw cardsErr;
+
+      setSavedLabel("Guardado na cloud");
+    } catch {
+      setSavedLabel("Erro cloud");
+    } finally {
+      setCloudSaving(false);
+    }
   }
 
   function handleAddCard() {
@@ -421,11 +524,33 @@ export default function StudioPage() {
 
           <button
             type="button"
+            disabled={cloudSaving}
+            onClick={() => void handleSaveCloud()}
+            className="hidden items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-800 hover:bg-neutral-50 disabled:opacity-60 lg:inline-flex"
+            title="Guardar na cloud Supabase"
+          >
+            <CloudUpload className="h-3.5 w-3.5" />
+            {cloudSaving ? "A guardar..." : "Cloud"}
+          </button>
+
+          <button
+            type="button"
+            disabled={exportingPptx}
+            onClick={() => void handleExportPptx()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-800 hover:bg-neutral-50 disabled:opacity-60"
+            title="Exportar PowerPoint editável"
+          >
+            <FileDown className="h-3.5 w-3.5" />
+            {exportingPptx ? "A gerar..." : "PPTX"}
+          </button>
+
+          <button
+            type="button"
             onClick={handleExportHtml}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-800 hover:bg-neutral-50"
+            className="hidden items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-800 hover:bg-neutral-50 sm:inline-flex"
           >
             <Download className="h-3.5 w-3.5" />
-            Exportar HTML/PDF
+            HTML/PDF
           </button>
 
           <button
