@@ -1,0 +1,211 @@
+"use client";
+
+import type { Card } from "@creative/core-schema";
+import { getThemeBySlug } from "@creative/design-system";
+import { Eye, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
+
+interface PublicPublication {
+  slug: string;
+  title: string;
+  themeSlug: string;
+  cards: Card[];
+  viewCount: number;
+  createdAt: string;
+}
+
+export default function PublicDeckPage() {
+  const params = useParams<{ slug: string }>();
+  const [pub, setPub] = useState<PublicPublication | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+
+  useEffect(() => {
+    const slug = params?.slug;
+    if (!slug) return;
+    const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    fetch(`${apiBase}/api/v1/public/${encodeURIComponent(slug)}`)
+      .then(async (res) => {
+        if (!res.ok) {
+          setNotFound(true);
+          return;
+        }
+        const data = (await res.json()) as { publication: PublicPublication };
+        setPub(data.publication);
+      })
+      .catch(() => setNotFound(true))
+      .finally(() => setLoading(false));
+  }, [params?.slug]);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center" style={{ backgroundColor: "var(--bg)", color: "var(--fg-muted)" }}>
+        A carregar publicação...
+      </div>
+    );
+  }
+
+  if (notFound || !pub) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center px-6 text-center" style={{ backgroundColor: "var(--bg)", color: "var(--fg)" }}>
+        <h1 className="text-2xl font-bold">Publicação não encontrada ou revogada</h1>
+        <p className="mt-2 text-sm" style={{ color: "var(--fg-muted)" }}>
+          Este link pode ter sido revogado pelo autor ou expirado.
+        </p>
+        <Link href="/landing" className="btn-brand mt-6 rounded-xl px-5 py-2.5 text-sm font-semibold">
+          Conhecer o CREATIVE
+        </Link>
+      </div>
+    );
+  }
+
+  const theme = getThemeBySlug(pub.themeSlug);
+
+  return (
+    <div
+      className="min-h-screen px-4 py-8 sm:px-8"
+      style={{
+        backgroundColor: theme.tokens.colors.surface,
+        color: theme.tokens.colors.text,
+      }}
+    >
+      <header className="mx-auto mb-8 flex max-w-5xl items-center justify-between gap-4">
+        <div>
+          <h1 className="text-lg font-bold tracking-tight">{pub.title}</h1>
+          <p className="flex items-center gap-1.5 text-xs" style={{ color: theme.tokens.colors.mutedText }}>
+            <Eye className="h-3.5 w-3.5" />
+            {pub.viewCount} visualizações · Tema {theme.name}
+          </p>
+        </div>
+        <Link
+          href="/landing"
+          className="btn-brand inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          Criar com CREATIVE
+        </Link>
+      </header>
+
+      <main className="mx-auto max-w-5xl space-y-6">
+        {pub.cards.map((card, i) => {
+          const isCover = card.layoutId === "hero-centered" || card.cardType === "cover";
+          const isTimeline = card.layoutId === "horizontal-timeline";
+          return (
+            <section
+              key={card.id}
+              className="relative overflow-hidden rounded-3xl border p-8 shadow-sm sm:p-14"
+              style={{
+                backgroundColor: theme.tokens.colors.background,
+                borderColor: "rgba(148,163,184,0.22)",
+              }}
+            >
+              {isCover && (
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full opacity-20 blur-3xl"
+                  style={{ backgroundColor: theme.tokens.colors.accent }}
+                />
+              )}
+
+              <span
+                className="absolute right-6 top-5 font-mono text-xs opacity-60"
+                style={{ color: theme.tokens.colors.mutedText }}
+              >
+                {i + 1} / {pub.cards.length}
+              </span>
+
+              <h2
+                className={`relative text-3xl font-bold tracking-tight sm:text-4xl ${isCover ? "text-center" : ""}`}
+              >
+                {card.semanticContent.title}
+              </h2>
+
+              {card.semanticContent.subtitle && (
+                <p
+                  className={`relative mt-3 text-lg ${isCover ? "mx-auto max-w-2xl text-center" : ""}`}
+                  style={{ color: theme.tokens.colors.mutedText }}
+                >
+                  {card.semanticContent.subtitle}
+                </p>
+              )}
+
+              {typeof card.styleOverrides?.imageUrl === "string" && (
+                <div className="relative mt-6 overflow-hidden rounded-2xl">
+                  <img
+                    src={card.styleOverrides.imageUrl}
+                    alt={card.semanticContent.title ?? ""}
+                    className="max-h-80 w-full object-cover"
+                  />
+                </div>
+              )}
+
+              {card.semanticContent.metrics && card.semanticContent.metrics.length > 0 && (
+                <div className="relative mt-8 grid gap-4 sm:grid-cols-3">
+                  {card.semanticContent.metrics.map((m, mi) => (
+                    <div
+                      key={mi}
+                      className="rounded-2xl p-6"
+                      style={{
+                        backgroundColor: theme.tokens.colors.surface,
+                        borderTop: `3px solid ${theme.tokens.colors.accent}`,
+                      }}
+                    >
+                      <p className="text-3xl font-extrabold" style={{ color: theme.tokens.colors.accent }}>
+                        {m.value}
+                      </p>
+                      <p className="mt-1 text-sm font-medium">{m.label}</p>
+                      {m.delta && (
+                        <p className="mt-1 text-xs" style={{ color: theme.tokens.colors.mutedText }}>
+                          {m.delta}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {card.semanticContent.bullets && card.semanticContent.bullets.length > 0 && (
+                <ul
+                  className={`relative mt-8 grid gap-4 ${
+                    card.layoutId === "two-column-compare"
+                      ? "sm:grid-cols-2"
+                      : isTimeline || card.layoutId === "synthesis-cards"
+                        ? "sm:grid-cols-3"
+                        : "grid-cols-1"
+                  }`}
+                >
+                  {card.semanticContent.bullets.map((b, bi) => (
+                    <li
+                      key={bi}
+                      className="rounded-2xl p-5 text-base leading-relaxed"
+                      style={{
+                        backgroundColor: theme.tokens.colors.surface,
+                        borderLeft: `4px solid ${theme.tokens.colors.accent}`,
+                      }}
+                    >
+                      {isTimeline && (
+                        <span
+                          className="mb-1.5 block font-mono text-xs font-bold"
+                          style={{ color: theme.tokens.colors.accent }}
+                        >
+                          {String(bi + 1).padStart(2, "0")}
+                        </span>
+                      )}
+                      {b}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          );
+        })}
+      </main>
+
+      <footer className="mx-auto mt-12 max-w-5xl text-center text-xs" style={{ color: theme.tokens.colors.mutedText }}>
+        Criado com <Link href="/landing" className="font-semibold underline">CREATIVE</Link> — Imagine. Create. Transform. Publish.
+      </footer>
+    </div>
+  );
+}

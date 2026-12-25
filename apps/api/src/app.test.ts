@@ -192,4 +192,42 @@ describe("creative-api", () => {
     expect(audit.json().events.length).toBeGreaterThanOrEqual(1);
     await app.close();
   });
+
+  it("publishes, reads with view count, and revokes a public deck link", async () => {
+    const app = await buildApp(testEnv);
+    const pub = await app.inject({
+      method: "POST",
+      url: "/api/v1/publish-preview",
+      payload: {
+        title: "Deck Público",
+        themeSlug: "luxo",
+        cards: [
+          {
+            id: "550e8400-e29b-41d4-a716-446655440000",
+            projectId: "550e8400-e29b-41d4-a716-446655440001",
+            orderIndex: 0,
+            cardType: "cover",
+            layoutId: "hero-centered",
+            semanticContent: { title: "Deck Público" },
+            styleOverrides: {},
+            schemaVersion: 1,
+            updatedAt: new Date().toISOString(),
+          },
+        ],
+      },
+    });
+    expect(pub.statusCode).toBe(201);
+    const { slug } = pub.json();
+
+    const read1 = await app.inject({ method: "GET", url: `/api/v1/public/${slug}` });
+    expect(read1.statusCode).toBe(200);
+    expect(read1.json().publication.viewCount).toBe(1);
+
+    const rev = await app.inject({ method: "DELETE", url: `/api/v1/public/${slug}` });
+    expect(rev.statusCode).toBe(200);
+
+    const read2 = await app.inject({ method: "GET", url: `/api/v1/public/${slug}` });
+    expect(read2.statusCode).toBe(404);
+    await app.close();
+  });
 });

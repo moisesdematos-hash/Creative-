@@ -22,6 +22,7 @@ import {
   Copy,
   Download,
   FileDown,
+  Globe,
   ImagePlus,
   Play,
   Plus,
@@ -130,6 +131,8 @@ export default function StudioPage() {
   const [agentMessage, setAgentMessage] = useState<string | null>(null);
   const [cloudSaving, setCloudSaving] = useState(false);
   const [exportingPptx, setExportingPptx] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
 
   // Load draft handed off from Home or previous session
   useEffect(() => {
@@ -221,6 +224,43 @@ export default function StudioPage() {
     a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "creative"}.html`;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  async function handlePublishLink() {
+    if (publishing) return;
+    setPublishing(true);
+    try {
+      const apiBase =
+        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+      const res = await fetch(`${apiBase}/api/v1/publish-preview`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, themeSlug, cards }),
+      });
+      if (!res.ok) throw new Error("Falha ao publicar.");
+      const data = (await res.json()) as { slug: string };
+      setPublishedSlug(data.slug);
+      setSavedLabel("Publicado");
+    } catch {
+      setSavedLabel("Erro publicar");
+    } finally {
+      setPublishing(false);
+    }
+  }
+
+  async function handleRevokeLink() {
+    if (!publishedSlug) return;
+    try {
+      const apiBase =
+        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+      await fetch(`${apiBase}/api/v1/public/${encodeURIComponent(publishedSlug)}`, {
+        method: "DELETE",
+      });
+      setPublishedSlug(null);
+      setSavedLabel("Link revogado");
+    } catch {
+      setSavedLabel("Erro revogar");
+    }
   }
 
   async function handleExportPptx() {
@@ -685,6 +725,17 @@ export default function StudioPage() {
 
           <button
             type="button"
+            disabled={publishing}
+            onClick={() => void handlePublishLink()}
+            className="hidden items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-800 hover:bg-neutral-50 disabled:opacity-60 md:inline-flex"
+            title="Publicar link partilhável"
+          >
+            <Globe className="h-3.5 w-3.5" />
+            {publishing ? "A publicar..." : "Publicar"}
+          </button>
+
+          <button
+            type="button"
             onClick={() => setPresenting(true)}
             className="btn-press btn-brand inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold"
           >
@@ -693,6 +744,38 @@ export default function StudioPage() {
           </button>
         </div>
       </header>
+
+      {publishedSlug && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs"
+          style={{
+            borderColor: "var(--accent-soft-border)",
+            backgroundColor: "var(--accent-soft)",
+            color: "var(--accent-soft-fg)",
+          }}
+        >
+          <span>
+            Publicado em:{" "}
+            <strong className="font-mono">/p/{publishedSlug}</strong>
+          </span>
+          <div className="flex items-center gap-3">
+            <Link
+              href={`/p/${publishedSlug}`}
+              target="_blank"
+              className="font-semibold underline"
+            >
+              Abrir link →
+            </Link>
+            <button
+              type="button"
+              onClick={() => void handleRevokeLink()}
+              className="font-medium opacity-80 hover:opacity-100"
+            >
+              Revogar
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 3-Pane Editor */}
       <div className="flex flex-1 overflow-hidden">
@@ -837,6 +920,38 @@ export default function StudioPage() {
                 </div>
               )}
 
+              {activeCard.semanticContent.metrics &&
+                activeCard.semanticContent.metrics.length > 0 && (
+                  <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                    {activeCard.semanticContent.metrics.map((m, mi) => (
+                      <div
+                        key={mi}
+                        className="rounded-xl p-4"
+                        style={{
+                          backgroundColor: activeTheme.tokens.colors.surface,
+                          borderTop: `3px solid ${activeTheme.tokens.colors.accent}`,
+                        }}
+                      >
+                        <p
+                          className="text-2xl font-extrabold"
+                          style={{ color: activeTheme.tokens.colors.accent }}
+                        >
+                          {m.value}
+                        </p>
+                        <p className="mt-0.5 text-xs font-medium">{m.label}</p>
+                        {m.delta && (
+                          <p
+                            className="mt-0.5 text-[11px]"
+                            style={{ color: activeTheme.tokens.colors.mutedText }}
+                          >
+                            {m.delta}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
               <div
                 className={`mt-5 grid gap-3 ${
                   activeCard.layoutId === "two-column-compare"
@@ -850,12 +965,20 @@ export default function StudioPage() {
                 {(activeCard.semanticContent.bullets ?? []).map((bullet, idx) => (
                   <div
                     key={idx}
-                    className="flex items-start gap-2 rounded-lg p-3"
+                    className="flex flex-col gap-1 rounded-lg p-3"
                     style={{
                       backgroundColor: activeTheme.tokens.colors.surface,
                       borderLeft: `3px solid ${activeTheme.tokens.colors.accent}`,
                     }}
                   >
+                    {activeCard.layoutId === "horizontal-timeline" && (
+                      <span
+                        className="font-mono text-[11px] font-bold"
+                        style={{ color: activeTheme.tokens.colors.accent }}
+                      >
+                        {String(idx + 1).padStart(2, "0")}
+                      </span>
+                    )}
                     <textarea
                       rows={2}
                       value={bullet}

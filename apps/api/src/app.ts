@@ -209,6 +209,18 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
   });
 
   const jobStore = new InMemoryJobStore();
+  const publicLinks = new Map<
+    string,
+    {
+      slug: string;
+      title: string;
+      themeSlug: string;
+      cards: unknown[];
+      viewCount: number;
+      createdAt: string;
+      revokedAt: string | null;
+    }
+  >();
 
   await app.register(helmet, {
     contentSecurityPolicy: false,
@@ -371,7 +383,12 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
 
     let provider = "mock-local";
     let model = "outline-fallback";
-    let generatedSections: Array<{ title?: string; subtitle?: string; bullets?: string[] }> | null = null;
+    let generatedSections: Array<{
+      title?: string;
+      subtitle?: string;
+      bullets?: string[];
+      metrics?: Array<{ label?: string; value?: string; delta?: string }>;
+    }> | null = null;
 
     if (dailyBudget.canSpend(0.02)) {
       try {
@@ -385,7 +402,7 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
           temperature: 0.4,
           maxOutputTokens: 2048,
           systemPrompt:
-            "És um diretor editorial e de design do CREATIVE. Responde APENAS com JSON válido (sem markdown nem texto extra), no formato: {\"sections\":[{\"title\":\"...\",\"subtitle\":\"...\",\"bullets\":[\"...\"]}]}. Escreve em português claro, conciso e profissional. Não inventes estatísticas nem fontes falsas. Mantém exatamente o número de secções pedido.",
+            "És um diretor editorial e de design do CREATIVE. Responde APENAS com JSON válido (sem markdown nem texto extra), no formato: {\"sections\":[{\"title\":\"...\",\"subtitle\":\"...\",\"bullets\":[\"...\"],\"metrics\":[{\"label\":\"...\",\"value\":\"...\",\"delta\":\"...\"}]}]}. Escreve em português claro, conciso e profissional. Inclui 'metrics' (3 itens curtos e realistas/indicativos) apenas em cartões do tipo metrics ou chart. Não inventes citações nem fontes falsas. Mantém exatamente o número de secções pedido.",
           userPrompt: `Pedido: ${parsed.data.prompt}\nTipo: ${plan.projectType}\nPúblico: ${plan.audience}\nEstrutura (${plan.outline.length} secções):\n${outlineSummary}`,
         });
 
@@ -397,7 +414,12 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
           .replace(/\s*```$/i, "")
           .trim();
         const parsedJson = JSON.parse(cleaned) as {
-          sections?: Array<{ title?: string; subtitle?: string; bullets?: string[] }>;
+          sections?: Array<{
+            title?: string;
+            subtitle?: string;
+            bullets?: string[];
+            metrics?: Array<{ label?: string; value?: string; delta?: string }>;
+          }>;
         };
         if (Array.isArray(parsedJson.sections) && parsedJson.sections.length > 0) {
           generatedSections = parsedJson.sections;
@@ -412,9 +434,24 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
       const bullets =
         Array.isArray(gen?.bullets) && gen.bullets.length > 0
           ? gen.bullets.slice(0, 5).map((b) => String(b).slice(0, 200))
-          : item.cardType === "cover"
+          : item.cardType === "cover" || item.cardType === "metrics"
             ? undefined
             : [`Objetivo: ${item.purpose}`, `Adaptado para: ${plan.audience}`];
+
+      const metrics =
+        Array.isArray(gen?.metrics) && gen.metrics.length > 0
+          ? gen.metrics.slice(0, 4).map((m) => ({
+              label: String(m.label ?? "Indicador").slice(0, 60),
+              value: String(m.value ?? "—").slice(0, 30),
+              delta: m.delta ? String(m.delta).slice(0, 30) : undefined,
+            }))
+          : item.cardType === "metrics"
+            ? [
+                { label: "Eficiência", value: "3×", delta: "Meta" },
+                { label: "Qualidade", value: "AA", delta: "WCAG" },
+                { label: "Tempo médio", value: "<1m", delta: "Rascunho" },
+              ]
+            : undefined;
 
       return {
         id: randomUUID(),
@@ -426,6 +463,7 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
           title: gen?.title ? String(gen.title).slice(0, 140) : item.title,
           subtitle: gen?.subtitle ? String(gen.subtitle).slice(0, 240) : item.purpose,
           bullets,
+          metrics,
         },
         styleOverrides: {},
         schemaVersion: 1,
@@ -728,6 +766,65 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
       )
       .header("Content-Disposition", `attachment; filename="${filename}.pptx"`)
       .send(buffer);
+  });
+
+  app.post("/api/v1/publish-preview", async (request, reply) => {
+    const parsed = exportRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: "validation_error",
+        issues: parsed.error.flatten(),
+      });
+    }
+    const slug = createPublicationSlug(parsed.data.title);
+    const entry = {
+      slug,
+      title: parsed.data.title,
+      themeSlug: parsed.data.themeSlug,
+      cards: parsed.data.cards,
+      viewCount: 0,
+      createdAt: new Date().toISOString(),
+      revokedAt: null,
+    };
+    publicLinks.set(slug, entry);
+    recordAudit("publication.preview_created", "publication", slug, {
+      cardCount: parsed.data.cards.length,
+    });
+    return reply.code(201).send({
+      slug,
+      path: `/p/${slug}`,
+      createdAt: entry.createdAt,
+    });
+  });
+
+  app.get("/api/v1/public/:slug", async (request, reply) => {
+    const { slug } = request.params as { slug: string };
+    const entry = publicLinks.get(slug);
+    if (!entry || entry.revokedAt) {
+      return reply.code(404).send({ error: "publication_not_found" });
+    }
+    entry.viewCount += 1;
+    return {
+      publication: {
+        slug: entry.slug,
+        title: entry.title,
+        themeSlug: entry.themeSlug,
+        cards: entry.cards,
+        viewCount: entry.viewCount,
+        createdAt: entry.createdAt,
+      },
+    };
+  });
+
+  app.delete("/api/v1/public/:slug", async (request, reply) => {
+    const { slug } = request.params as { slug: string };
+    const entry = publicLinks.get(slug);
+    if (!entry) {
+      return reply.code(404).send({ error: "publication_not_found" });
+    }
+    entry.revokedAt = new Date().toISOString();
+    recordAudit("publication.revoked", "publication", slug);
+    return { revoked: true, slug };
   });
 
   app.post(
