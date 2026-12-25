@@ -111,12 +111,13 @@ export default function LandingPage() {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
           <Link href="/landing" className="flex items-center gap-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
             <span
-              className="flex h-8 w-8 items-center justify-center rounded-lg"
-              style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
+              className="btn-brand flex h-8 w-8 items-center justify-center rounded-lg"
             >
               <Sparkles className="h-4 w-4" />
             </span>
-            <span className="text-sm font-semibold tracking-[0.18em]">CREATIVE</span>
+            <span className="text-sm font-bold tracking-[0.16em]" style={{ color: "var(--accent)" }}>
+              CREATIVE
+            </span>
           </Link>
 
           <nav className="hidden items-center gap-7 text-sm md:flex" style={{ color: "var(--fg-muted)" }}>
@@ -130,8 +131,7 @@ export default function LandingPage() {
             <ThemeToggle />
             <Link
               href="/"
-              className="btn-press tap-target inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold"
-              style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
+              className="btn-press btn-brand tap-target inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold"
             >
               Criar agora
               <ArrowRight className="h-3.5 w-3.5" />
@@ -145,19 +145,20 @@ export default function LandingPage() {
         <section className="mx-auto max-w-6xl px-5 pb-20 pt-20 sm:px-8 sm:pt-28">
           <div className="mx-auto max-w-3xl text-center">
             <div
-              className="animate-enter inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-medium"
+              className="animate-enter inline-flex items-center gap-2 rounded-full border px-4 py-1 text-[11px] font-semibold uppercase tracking-[0.08em]"
               style={{
-                borderColor: "var(--border)",
-                backgroundColor: "var(--bg-elevated)",
-                color: "var(--fg-muted)",
+                borderColor: "var(--accent-soft-border)",
+                backgroundColor: "var(--accent-soft)",
+                color: "var(--accent-soft-fg)",
               }}
             >
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
               Imagine · Create · Transform · Publish
             </div>
 
-            <h1 className="animate-enter-delay-1 mt-6 text-4xl font-semibold leading-[1.08] tracking-tight sm:text-6xl">
-              Da ideia ao produto digital em segundos.
+            <h1 className="animate-enter-delay-1 mt-6 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-6xl">
+              Da ideia ao produto digital com{" "}
+              <span className="text-brand-gradient">IA Criativa</span>
             </h1>
 
             <p
@@ -172,19 +173,18 @@ export default function LandingPage() {
             <div className="animate-enter-delay-2 mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link
                 href="/"
-                className="btn-press tap-target inline-flex h-12 w-full items-center justify-center gap-2 rounded-full px-7 text-sm font-semibold sm:w-auto"
-                style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
+                className="btn-press btn-brand tap-target inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl px-7 text-sm font-semibold sm:w-auto"
               >
                 <Sparkles className="h-4 w-4" />
                 Começar gratuitamente
               </Link>
               <Link
                 href="/studio"
-                className="btn-press tap-target inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border px-7 text-sm font-medium sm:w-auto"
+                className="btn-press tap-target inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border px-7 text-sm font-semibold sm:w-auto"
                 style={{
                   borderColor: "var(--border-strong)",
                   backgroundColor: "var(--bg-elevated)",
-                  color: "var(--fg)",
+                  color: "var(--accent)",
                 }}
               >
                 Abrir Presentation Studio
@@ -407,8 +407,7 @@ export default function LandingPage() {
             <div className="mt-7">
               <Link
                 href="/"
-                className="btn-press tap-target inline-flex h-12 items-center gap-2 rounded-full px-8 text-sm font-semibold"
-                style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
+                className="btn-press btn-brand tap-target inline-flex h-12 items-center gap-2 rounded-xl px-8 text-sm font-semibold"
               >
                 <Sparkles className="h-4 w-4" />
                 O que vamos criar hoje?

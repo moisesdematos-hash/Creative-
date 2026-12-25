@@ -4,16 +4,22 @@
 
 :root {
   color-scheme: light;
-  --bg: #fafaf9;
+  --bg: #ffffff;
   --bg-elevated: #ffffff;
-  --bg-subtle: #f4f4f5;
-  --fg: #09090b;
-  --fg-muted: #52525b;
-  --fg-subtle: #71717a;
-  --border: #e4e4e7;
-  --border-strong: #d4d4d8;
-  --accent: #18181b;
-  --accent-fg: #fafafa;
+  --bg-subtle: #fff7ed;
+  --fg: #0b1220;
+  --fg-muted: #475569;
+  --fg-subtle: #64748b;
+  --border: #e2e8f0;
+  --border-strong: #fdba74;
+  --accent: #ea580c;
+  --accent-hover: #c2410c;
+  --accent-fg: #ffffff;
+  --accent-soft: #fff7ed;
+  --accent-soft-border: #fed7aa;
+  --accent-soft-fg: #c2410c;
+  --brand-gradient: linear-gradient(90deg, #f97316 0%, #ea580c 52%, #e11d48 100%);
+  --brand-btn-gradient: linear-gradient(90deg, #f97316 0%, #d95d00 100%);
   --wa-bg: #efeae2;
   --wa-incoming: #ffffff;
   --wa-outgoing: #d9fdd3;
@@ -23,20 +29,43 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #09090b;
-  --bg-elevated: #111114;
-  --bg-subtle: #18181b;
-  --fg: #fafafa;
-  --fg-muted: #a1a1aa;
-  --fg-subtle: #71717a;
-  --border: #27272a;
-  --border-strong: #3f3f46;
-  --accent: #fafafa;
-  --accent-fg: #09090b;
+  --bg: #090d16;
+  --bg-elevated: #111827;
+  --bg-subtle: #182032;
+  --fg: #f8fafc;
+  --fg-muted: #94a3b8;
+  --fg-subtle: #64748b;
+  --border: #1e293b;
+  --border-strong: #9a3412;
+  --accent: #f97316;
+  --accent-hover: #fb923c;
+  --accent-fg: #0b1220;
+  --accent-soft: rgba(249, 115, 22, 0.14);
+  --accent-soft-border: rgba(251, 146, 60, 0.35);
+  --accent-soft-fg: #fdba74;
+  --brand-gradient: linear-gradient(90deg, #fb923c 0%, #f97316 52%, #fb7185 100%);
+  --brand-btn-gradient: linear-gradient(90deg, #f97316 0%, #ea580c 100%);
   --wa-bg: #0b141a;
   --wa-incoming: #202c33;
   --wa-outgoing: #005c4b;
   --wa-fg: #e9edef;
+}
+
+.text-brand-gradient {
+  background: var(--brand-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.btn-brand {
+  background: var(--brand-btn-gradient);
+  color: #ffffff;
+  box-shadow: 0 6px 20px rgba(234, 88, 12, 0.24);
+}
+
+.btn-brand:hover {
+  filter: brightness(1.04);
 }
 
 html {
