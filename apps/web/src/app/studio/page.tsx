@@ -38,7 +38,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CoverBackdrop, MetricsBarChart } from "@/components/card-visuals";
 import { RichText } from "@/components/rich-text";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -152,25 +152,30 @@ export default function StudioPage() {
   const [generatingNotes, setGeneratingNotes] = useState(false);
   const [showTeleprompter, setShowTeleprompter] = useState(true);
   const [presentSeconds, setPresentSeconds] = useState(0);
+  const hydratedRef = useRef(false);
 
   // Load draft handed off from Home or previous session
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(DRAFT_STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as Partial<StudioDraft>;
-      if (parsed.title) setTitle(parsed.title);
-      if (parsed.themeSlug) setThemeSlug(parsed.themeSlug);
-      if (Array.isArray(parsed.cards) && parsed.cards.length > 0) {
-        setCards(parsed.cards);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<StudioDraft>;
+        if (parsed.title) setTitle(parsed.title);
+        if (parsed.themeSlug) setThemeSlug(parsed.themeSlug);
+        if (Array.isArray(parsed.cards) && parsed.cards.length > 0) {
+          setCards(parsed.cards);
+        }
       }
     } catch {
       // Ignore invalid local drafts gracefully
+    } finally {
+      hydratedRef.current = true;
     }
   }, []);
 
-  // Autosave to localStorage
+  // Autosave to localStorage (only after initial draft hydration)
   useEffect(() => {
+    if (!hydratedRef.current) return;
     const timer = window.setTimeout(() => {
       try {
         const draft: StudioDraft = { title, themeSlug, cards };
@@ -1202,6 +1207,36 @@ export default function StudioPage() {
                 />
               )}
 
+              {activeCard.cardType !== "cover" &&
+                (previewRichText ? (
+                  activeCard.semanticContent.body && (
+                    <div
+                      className="mt-4 whitespace-pre-wrap text-[15px] leading-relaxed"
+                      style={{ color: activeTheme.tokens.colors.text }}
+                    >
+                      <RichText
+                        text={activeCard.semanticContent.body}
+                        accentColor={activeTheme.tokens.colors.accent}
+                      />
+                    </div>
+                  )
+                ) : (
+                  <textarea
+                    rows={activeCard.semanticContent.body ? Math.max(4, Math.ceil(activeCard.semanticContent.body.length / 85)) : 2}
+                    value={activeCard.semanticContent.body ?? ""}
+                    onChange={(e) =>
+                      commitCards(
+                        updateCardContent(cards, activeCard.id, {
+                          body: e.target.value,
+                        })
+                      )
+                    }
+                    placeholder="Escreve o texto principal do capítulo ou slide (opcional)..."
+                    className="mt-4 w-full resize-y rounded-lg border border-transparent bg-transparent p-1 text-[15px] leading-relaxed focus:border-neutral-400/40 focus:outline-none"
+                    style={{ color: activeTheme.tokens.colors.text }}
+                  />
+                ))}
+
               {typeof activeCard.styleOverrides?.imageUrl === "string" && (
                 <div className="mt-4 overflow-hidden rounded-xl border border-neutral-500/20">
                   <img
@@ -1433,6 +1468,36 @@ export default function StudioPage() {
                   Arte SVG
                 </button>
               </div>
+              {activeCard.cardType !== "cover" &&
+                (previewRichText ? (
+                  activeCard.semanticContent.body && (
+                    <div
+                      className="mt-4 whitespace-pre-wrap text-[15px] leading-relaxed"
+                      style={{ color: activeTheme.tokens.colors.text }}
+                    >
+                      <RichText
+                        text={activeCard.semanticContent.body}
+                        accentColor={activeTheme.tokens.colors.accent}
+                      />
+                    </div>
+                  )
+                ) : (
+                  <textarea
+                    rows={activeCard.semanticContent.body ? Math.max(4, Math.ceil(activeCard.semanticContent.body.length / 85)) : 2}
+                    value={activeCard.semanticContent.body ?? ""}
+                    onChange={(e) =>
+                      commitCards(
+                        updateCardContent(cards, activeCard.id, {
+                          body: e.target.value,
+                        })
+                      )
+                    }
+                    placeholder="Escreve o texto principal do capítulo ou slide (opcional)..."
+                    className="mt-4 w-full resize-y rounded-lg border border-transparent bg-transparent p-1 text-[15px] leading-relaxed focus:border-neutral-400/40 focus:outline-none"
+                    style={{ color: activeTheme.tokens.colors.text }}
+                  />
+                ))}
+
               {typeof activeCard.styleOverrides?.imageUrl === "string" && (
                 <button
                   type="button"

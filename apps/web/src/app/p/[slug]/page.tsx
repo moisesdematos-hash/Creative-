@@ -195,6 +195,15 @@ export default function PublicDeckPage() {
                 </p>
               )}
 
+              {card.semanticContent.body && (
+                <p
+                  className="relative mt-5 whitespace-pre-wrap text-base leading-relaxed"
+                  style={{ color: theme.tokens.colors.text }}
+                >
+                  {card.semanticContent.body}
+                </p>
+              )}
+
               {typeof card.styleOverrides?.imageUrl === "string" && (
                 <div className="relative mt-6 overflow-hidden rounded-2xl">
                   <img
