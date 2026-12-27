@@ -27,7 +27,7 @@ async function generateWithCloudflare(
           Authorization: `Bearer ${apiToken}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ prompt: promptText, num_steps: 4 }),
+        body: JSON.stringify({ prompt: promptText }),
       }
     );
     if (!res.ok) return null;
