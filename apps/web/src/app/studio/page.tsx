@@ -1950,6 +1950,7 @@ export default function StudioPage() {
         theme={activeTheme}
         cards={cards}
         activeCard={activeCard}
+        onSelectCard={(idx) => setSelectedIndex(idx)}
         onUpdateCards={(next) => commitCards(next)}
         onLoadProject={(nextTitle, nextCards) => {
           setTitle(nextTitle);

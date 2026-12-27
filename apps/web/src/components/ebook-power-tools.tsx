@@ -17,8 +17,10 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { BrandKitPanel, OutlinePanel } from "@/components/ebook-brand-outline";
 import { EbookImageManager } from "@/components/ebook-image-manager";
 import { EbookMockupModal } from "@/components/ebook-mockup-modal";
+import { loadBrandKit, type BrandKit } from "@/lib/brand-kit";
 import { buildEditorialPdfHtml, buildEpubBlob } from "@/lib/ebook-export";
 
 const VERSIONS_KEY = "creative.studio.versions.v1";
@@ -41,6 +43,7 @@ interface EbookPowerToolsProps {
   theme: ReturnType<typeof getThemeBySlug>;
   cards: Card[];
   activeCard: Card;
+  onSelectCard?: (index: number) => void;
   onUpdateCards: (next: Card[]) => void;
   onLoadProject: (nextTitle: string, nextCards: Card[]) => void;
   onStatus: (msg: string) => void;
@@ -61,12 +64,15 @@ export function EbookPowerTools({
   theme,
   cards,
   activeCard,
+  onSelectCard,
   onUpdateCards,
   onLoadProject,
   onStatus,
 }: EbookPowerToolsProps) {
   const [mockupOpen, setMockupOpen] = useState(false);
-  const [drawerTab, setDrawerTab] = useState<"tools" | "images">("tools");
+  const [drawerTab, setDrawerTab] = useState<"tools" | "images" | "outline" | "brand">("tools");
+  const [brandKit, setBrandKit] = useState<BrandKit | undefined>(undefined);
+  const [workbookLoading, setWorkbookLoading] = useState(false);
   const [targetWords, setTargetWords] = useState(2000);
   const [autoExpanding, setAutoExpanding] = useState(false);
   const [autoProgress, setAutoProgress] = useState({ current: 0, total: 0, label: "" });
@@ -86,6 +92,7 @@ export function EbookPowerTools({
   useEffect(() => {
     if (!open) return;
     try {
+      setBrandKit(loadBrandKit());
       const raw = window.localStorage.getItem(VERSIONS_KEY);
       if (raw) setVersions(JSON.parse(raw) as VersionSnapshot[]);
     } catch {
@@ -116,7 +123,7 @@ export function EbookPowerTools({
   }
 
   function handleEditorialPdf() {
-    const html = buildEditorialPdfHtml(title, themeSlug, cards);
+    const html = buildEditorialPdfHtml(title, themeSlug, cards, brandKit);
     const win = window.open("", "_blank");
     if (!win) {
       onStatus("O navegador bloqueou a janela de impressão. Permite pop-ups.");
@@ -209,6 +216,49 @@ export function EbookPowerTools({
       );
     } finally {
       setAutoExpanding(false);
+    }
+  }
+
+  async function handleGenerateWorkbook(kind: "checklist" | "quiz" | "both") {
+    if (workbookLoading) return;
+    setWorkbookLoading(true);
+    try {
+      const res = await fetch("/api/v1/studio/generate-workbook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: activeCard.semanticContent.title || title,
+          subtitle: activeCard.semanticContent.subtitle,
+          body: activeCard.semanticContent.body ?? "",
+          bullets: activeCard.semanticContent.bullets,
+          kind,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.content) {
+        throw new Error(data.message ?? "Erro ao gerar exercícios.");
+      }
+      saveSnapshot("Antes de exercícios/quiz");
+      const currentBody = activeCard.semanticContent.body ?? "";
+      const nextBody = currentBody.trim()
+        ? `${currentBody.trim()}\n\n---\n${data.content}`
+        : data.content;
+      onUpdateCards(
+        cards.map((c) =>
+          c.id === activeCard.id
+            ? {
+                ...c,
+                semanticContent: { ...c.semanticContent, body: nextBody },
+                updatedAt: new Date().toISOString(),
+              }
+            : c
+        )
+      );
+      onStatus(`Exercícios/checklist adicionados ao capítulo via ${data.provider}.`);
+    } catch (err) {
+      onStatus(err instanceof Error ? err.message : "Erro ao gerar workbook.");
+    } finally {
+      setWorkbookLoading(false);
     }
   }
 
@@ -307,29 +357,28 @@ export function EbookPowerTools({
             </button>
           </div>
 
-          <div className="flex gap-1 border-b px-5 py-2 text-xs" style={{ borderColor: "var(--border)" }}>
-            <button
-              type="button"
-              onClick={() => setDrawerTab("tools")}
-              className="rounded-lg px-3 py-1.5 font-semibold"
-              style={{
-                backgroundColor: drawerTab === "tools" ? "var(--accent-soft)" : "transparent",
-                color: drawerTab === "tools" ? "var(--accent-soft-fg)" : "var(--fg-muted)",
-              }}
-            >
-              Ferramentas
-            </button>
-            <button
-              type="button"
-              onClick={() => setDrawerTab("images")}
-              className="rounded-lg px-3 py-1.5 font-semibold"
-              style={{
-                backgroundColor: drawerTab === "images" ? "var(--accent-soft)" : "transparent",
-                color: drawerTab === "images" ? "var(--accent-soft-fg)" : "var(--fg-muted)",
-              }}
-            >
-              Imagens ({cards.filter((c) => typeof c.styleOverrides?.imageUrl === "string" && c.styleOverrides.imageUrl).length}/{cards.length})
-            </button>
+          <div className="flex flex-wrap gap-1 border-b px-4 py-2 text-xs" style={{ borderColor: "var(--border)" }}>
+            {(
+              [
+                ["tools", "Ferramentas"],
+                ["images", `Imagens (${cards.filter((c) => typeof c.styleOverrides?.imageUrl === "string" && c.styleOverrides.imageUrl).length}/${cards.length})`],
+                ["outline", "Sumário"],
+                ["brand", "Marca"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setDrawerTab(key)}
+                className="rounded-lg px-2.5 py-1.5 text-[11px] font-semibold"
+                style={{
+                  backgroundColor: drawerTab === key ? "var(--accent-soft)" : "transparent",
+                  color: drawerTab === key ? "var(--accent-soft-fg)" : "var(--fg-muted)",
+                }}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
           <div className="flex-1 space-y-5 overflow-y-auto p-5 text-xs">
@@ -338,6 +387,20 @@ export function EbookPowerTools({
                 cards={cards}
                 themeSlug={themeSlug}
                 onUpdateCards={onUpdateCards}
+                onStatus={onStatus}
+              />
+            ) : drawerTab === "outline" ? (
+              <OutlinePanel
+                cards={cards}
+                activeCardId={activeCard.id}
+                onSelectCard={(idx) => {
+                  onSelectCard?.(idx);
+                  onClose();
+                }}
+              />
+            ) : drawerTab === "brand" ? (
+              <BrandKitPanel
+                onSaved={(k) => setBrandKit(k)}
                 onStatus={onStatus}
               />
             ) : (
@@ -472,6 +535,24 @@ export function EbookPowerTools({
                   style={{ borderColor: "var(--border)" }}
                 >
                   <Languages className="h-3.5 w-3.5" /> Traduzir
+                </button>
+              </div>
+            </section>
+
+            {/* 3b. Quiz & Exercícios Práticos (Workbook) */}
+            <section className="space-y-2 border-t pt-4" style={{ borderColor: "var(--border)" }}>
+              <h3 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--fg-muted)" }}>
+                <Sparkles className="h-3.5 w-3.5" /> Quiz & Exercícios (Workbook)
+              </h3>
+              <div className="grid grid-cols-3 gap-1.5">
+                <button disabled={workbookLoading} onClick={() => void handleGenerateWorkbook("checklist")} className="rounded-xl border px-2 py-2 text-[11px] font-medium hover:opacity-80 disabled:opacity-50" style={{ borderColor: "var(--border)" }}>
+                  Checklist
+                </button>
+                <button disabled={workbookLoading} onClick={() => void handleGenerateWorkbook("quiz")} className="rounded-xl border px-2 py-2 text-[11px] font-medium hover:opacity-80 disabled:opacity-50" style={{ borderColor: "var(--border)" }}>
+                  Quiz A/B/C
+                </button>
+                <button disabled={workbookLoading} onClick={() => void handleGenerateWorkbook("both")} className="rounded-xl border px-2 py-2 text-[11px] font-semibold hover:opacity-80 disabled:opacity-50" style={{ borderColor: "var(--accent-soft-border)", backgroundColor: "var(--accent-soft)", color: "var(--accent-soft-fg)" }}>
+                  Ambos
                 </button>
               </div>
             </section>

@@ -1,5 +1,6 @@
 import type { Card } from "@creative/core-schema";
 import { getThemeBySlug } from "@creative/design-system";
+import type { BrandKit } from "@/lib/brand-kit";
 
 function esc(input: string): string {
   return input
@@ -22,16 +23,24 @@ function paragraphsToHtml(text: string): string {
 export function buildEditorialPdfHtml(
   title: string,
   themeSlug: string,
-  cards: Card[]
+  cards: Card[],
+  brand?: BrandKit
 ): string {
   const theme = getThemeBySlug(themeSlug);
   const cover = cards[0];
   const chapters = cards.slice(1);
-  const accent = theme.tokens.colors.accent;
+  const accent = brand?.accentColor || theme.tokens.colors.accent;
   const bg = theme.tokens.colors.background;
   const fg = theme.tokens.colors.text;
   const muted = theme.tokens.colors.mutedText;
   const surface = theme.tokens.colors.surface;
+  const brandLabel = brand?.brandName ? `${brand.brandName} · E-book` : "CREATIVE E-book";
+  const bodyFont =
+    brand?.fontStyle === "modern"
+      ? "system-ui, -apple-system, sans-serif"
+      : brand?.fontStyle === "classic"
+        ? '"Palatino Linotype", Palatino, Georgia, serif'
+        : 'Georgia, "Times New Roman", serif';
 
   const tocItems = chapters
     .map(
@@ -81,7 +90,7 @@ export function buildEditorialPdfHtml(
   <style>
     @page { size: A4; margin: 22mm 18mm 22mm 18mm; }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: Georgia, "Times New Roman", serif; color: ${fg}; background: ${bg}; line-height: 1.72; }
+    body { margin: 0; font-family: ${bodyFont}; color: ${fg}; background: ${bg}; line-height: 1.72; }
     .cover { min-height: 92vh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 48px; background: linear-gradient(155deg, ${surface}, ${bg}); page-break-after: always; }
     .cover-badge { font-family: system-ui, sans-serif; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: ${accent}; font-weight: 700; margin-bottom: 18px; }
     .cover h1 { font-family: system-ui, sans-serif; font-size: 38px; line-height: 1.12; margin: 0 0 18px; max-width: 620px; }
@@ -113,9 +122,10 @@ export function buildEditorialPdfHtml(
     <button onclick="window.print()">Guardar como PDF</button>
   </div>
   <section class="cover">
-    <div class="cover-badge">CREATIVE E-book</div>
+    ${brand?.logoUrl ? `<img src="${esc(brand.logoUrl)}" alt="${esc(brand.brandName)}" style="max-width:110px;max-height:70px;object-fit:contain;margin:0 0 18px;border-radius:8px;" />` : ""}
+    <div class="cover-badge">${esc(brandLabel)}</div>
     <h1>${esc(cover?.semanticContent.title || title)}</h1>
-    <p>${esc(cover?.semanticContent.subtitle || "")}</p>
+    <p>${esc(cover?.semanticContent.subtitle || brand?.tagline || "")}</p>
     ${typeof cover?.styleOverrides?.imageUrl === "string" ? `<img src="${esc(cover.styleOverrides.imageUrl)}" alt="" />` : ""}
   </section>
   ${
