@@ -9,7 +9,7 @@ const expandSchema = z.object({
   subtitle: z.string().max(400).optional(),
   existingBody: z.string().max(100000).default(""),
   bullets: z.array(z.string().max(300)).max(12).optional(),
-  wordsToAdd: z.number().int().min(300).max(2000).default(1000),
+  wordsToAdd: z.number().int().min(100).max(2000).default(1000),
 });
 
 export async function POST(req: Request) {

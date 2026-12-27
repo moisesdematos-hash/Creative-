@@ -152,6 +152,7 @@ export default function StudioPage() {
   const [generatingVisual, setGeneratingVisual] = useState(false);
   const [generatingNotes, setGeneratingNotes] = useState(false);
   const [expandingChapter, setExpandingChapter] = useState(false);
+  const [expandWords, setExpandWords] = useState(1000);
   const [powerToolsOpen, setPowerToolsOpen] = useState(false);
   const [showTeleprompter, setShowTeleprompter] = useState(true);
   const [presentSeconds, setPresentSeconds] = useState(0);
@@ -255,7 +256,8 @@ export default function StudioPage() {
       setAgentMessage("Este capítulo já atingiu a meta de 10 000 palavras.");
       return;
     }
-    const wordsToAdd = Math.min(1000, 10000 - currentWords);
+    const safeTarget = Math.min(2000, Math.max(100, Number(expandWords) || 1000));
+    const wordsToAdd = Math.min(safeTarget, 10000 - currentWords);
     setExpandingChapter(true);
     setAgentMessage(null);
     try {
@@ -1379,22 +1381,44 @@ export default function StudioPage() {
                         ).toLocaleString("pt-PT")}{" "}
                         / 10 000 palavras
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => void handleExpandChapter()}
-                        disabled={expandingChapter}
-                        className="btn-press inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
-                        style={{
-                          borderColor: "var(--accent-soft-border)",
-                          backgroundColor: "var(--accent-soft)",
-                          color: "var(--accent-soft-fg)",
-                        }}
-                      >
-                        <Sparkles className="h-3 w-3" />
-                        {expandingChapter
-                          ? "A expandir capítulo..."
-                          : "Expandir capítulo com IA (+1 000 palavras)"}
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          min={100}
+                          max={2000}
+                          step={100}
+                          aria-label="Palavras a adicionar"
+                          value={expandWords}
+                          onChange={(e) =>
+                            setExpandWords(
+                              Math.min(2000, Math.max(100, Number(e.target.value) || 100))
+                            )
+                          }
+                          disabled={expandingChapter}
+                          className="w-20 rounded-lg border px-2 py-1 text-center text-[11px] font-semibold focus:outline-none disabled:opacity-50"
+                          style={{
+                            borderColor: "var(--accent-soft-border)",
+                            backgroundColor: "var(--bg-elevated)",
+                            color: "var(--fg)",
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void handleExpandChapter()}
+                          disabled={expandingChapter}
+                          className="btn-press inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
+                          style={{
+                            borderColor: "var(--accent-soft-border)",
+                            backgroundColor: "var(--accent-soft)",
+                            color: "var(--accent-soft-fg)",
+                          }}
+                        >
+                          <Sparkles className="h-3 w-3" />
+                          {expandingChapter
+                            ? "A expandir..."
+                            : `Expandir com IA (+${expandWords.toLocaleString("pt-PT")} pal.)`}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -1699,22 +1723,44 @@ export default function StudioPage() {
                         ).toLocaleString("pt-PT")}{" "}
                         / 10 000 palavras
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => void handleExpandChapter()}
-                        disabled={expandingChapter}
-                        className="btn-press inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
-                        style={{
-                          borderColor: "var(--accent-soft-border)",
-                          backgroundColor: "var(--accent-soft)",
-                          color: "var(--accent-soft-fg)",
-                        }}
-                      >
-                        <Sparkles className="h-3 w-3" />
-                        {expandingChapter
-                          ? "A expandir capítulo..."
-                          : "Expandir capítulo com IA (+1 000 palavras)"}
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          min={100}
+                          max={2000}
+                          step={100}
+                          aria-label="Palavras a adicionar"
+                          value={expandWords}
+                          onChange={(e) =>
+                            setExpandWords(
+                              Math.min(2000, Math.max(100, Number(e.target.value) || 100))
+                            )
+                          }
+                          disabled={expandingChapter}
+                          className="w-20 rounded-lg border px-2 py-1 text-center text-[11px] font-semibold focus:outline-none disabled:opacity-50"
+                          style={{
+                            borderColor: "var(--accent-soft-border)",
+                            backgroundColor: "var(--bg-elevated)",
+                            color: "var(--fg)",
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void handleExpandChapter()}
+                          disabled={expandingChapter}
+                          className="btn-press inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
+                          style={{
+                            borderColor: "var(--accent-soft-border)",
+                            backgroundColor: "var(--accent-soft)",
+                            color: "var(--accent-soft-fg)",
+                          }}
+                        >
+                          <Sparkles className="h-3 w-3" />
+                          {expandingChapter
+                            ? "A expandir..."
+                            : `Expandir com IA (+${expandWords.toLocaleString("pt-PT")} pal.)`}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}
