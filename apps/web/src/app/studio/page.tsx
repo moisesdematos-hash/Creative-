@@ -150,6 +150,7 @@ export default function StudioPage() {
   const [imagePrompt, setImagePrompt] = useState("");
   const [generatingVisual, setGeneratingVisual] = useState(false);
   const [generatingNotes, setGeneratingNotes] = useState(false);
+  const [expandingChapter, setExpandingChapter] = useState(false);
   const [showTeleprompter, setShowTeleprompter] = useState(true);
   const [presentSeconds, setPresentSeconds] = useState(0);
   const hydratedRef = useRef(false);
@@ -241,6 +242,57 @@ export default function StudioPage() {
       window.removeEventListener("keydown", onKey);
     };
   }, [presenting, cards.length]);
+
+  async function handleExpandChapter() {
+    if (!activeCard || expandingChapter) return;
+    const currentBody = activeCard.semanticContent.body ?? "";
+    const currentWords = currentBody.trim()
+      ? currentBody.trim().split(/\s+/).filter(Boolean).length
+      : 0;
+    if (currentWords >= 10000) {
+      setAgentMessage("Este capítulo já atingiu a meta de 10 000 palavras.");
+      return;
+    }
+    const wordsToAdd = Math.min(1000, 10000 - currentWords);
+    setExpandingChapter(true);
+    setAgentMessage(null);
+    try {
+      const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "";
+      const res = await fetch(`${apiBase}/api/v1/studio/expand-chapter`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: activeCard.semanticContent.title || title,
+          subtitle: activeCard.semanticContent.subtitle,
+          existingBody: currentBody,
+          bullets: activeCard.semanticContent.bullets,
+          wordsToAdd,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.addedText) {
+        throw new Error(data.message ?? "Não foi possível expandir o capítulo.");
+      }
+      const nextBody = currentBody.trim()
+        ? `${currentBody.trim()}\n\n${data.addedText}`
+        : data.addedText;
+      commitCards(
+        updateCardContent(cards, activeCard.id, {
+          body: nextBody,
+        })
+      );
+      setVersionNumber((v) => v + 1);
+      setAgentMessage(
+        `+${data.appendedWords} palavras adicionadas (${data.provider}/${data.model}).`
+      );
+    } catch (err) {
+      setAgentMessage(
+        err instanceof Error ? err.message : "Erro ao expandir capítulo com IA."
+      );
+    } finally {
+      setExpandingChapter(false);
+    }
+  }
 
   async function handleGenerateNotes() {
     if (generatingNotes) return;
@@ -1221,20 +1273,52 @@ export default function StudioPage() {
                     </div>
                   )
                 ) : (
-                  <textarea
-                    rows={activeCard.semanticContent.body ? Math.max(4, Math.ceil(activeCard.semanticContent.body.length / 85)) : 2}
-                    value={activeCard.semanticContent.body ?? ""}
-                    onChange={(e) =>
-                      commitCards(
-                        updateCardContent(cards, activeCard.id, {
-                          body: e.target.value,
-                        })
-                      )
-                    }
-                    placeholder="Escreve o texto principal do capítulo ou slide (opcional)..."
-                    className="mt-4 w-full resize-y rounded-lg border border-transparent bg-transparent p-1 text-[15px] leading-relaxed focus:border-neutral-400/40 focus:outline-none"
-                    style={{ color: activeTheme.tokens.colors.text }}
-                  />
+                  <div>
+                    <textarea
+                      rows={activeCard.semanticContent.body ? Math.max(4, Math.min(18, Math.ceil(activeCard.semanticContent.body.length / 85))) : 2}
+                      value={activeCard.semanticContent.body ?? ""}
+                      onChange={(e) =>
+                        commitCards(
+                          updateCardContent(cards, activeCard.id, {
+                            body: e.target.value,
+                          })
+                        )
+                      }
+                      placeholder="Escreve o texto principal do capítulo ou slide (opcional)..."
+                      className="mt-4 w-full resize-y rounded-lg border border-transparent bg-transparent p-1 text-[15px] leading-relaxed focus:border-neutral-400/40 focus:outline-none"
+                      style={{ color: activeTheme.tokens.colors.text }}
+                    />
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+                      <span
+                        className="text-[11px] font-medium"
+                        style={{ color: activeTheme.tokens.colors.mutedText }}
+                      >
+                        {(
+                          (activeCard.semanticContent.body ?? "")
+                            .trim()
+                            .split(/\s+/)
+                            .filter(Boolean).length
+                        ).toLocaleString("pt-PT")}{" "}
+                        / 10 000 palavras
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleExpandChapter()}
+                        disabled={expandingChapter}
+                        className="btn-press inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
+                        style={{
+                          borderColor: "var(--accent-soft-border)",
+                          backgroundColor: "var(--accent-soft)",
+                          color: "var(--accent-soft-fg)",
+                        }}
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        {expandingChapter
+                          ? "A expandir capítulo..."
+                          : "Expandir capítulo com IA (+1 000 palavras)"}
+                      </button>
+                    </div>
+                  </div>
                 ))}
 
               {typeof activeCard.styleOverrides?.imageUrl === "string" && (
@@ -1482,20 +1566,52 @@ export default function StudioPage() {
                     </div>
                   )
                 ) : (
-                  <textarea
-                    rows={activeCard.semanticContent.body ? Math.max(4, Math.ceil(activeCard.semanticContent.body.length / 85)) : 2}
-                    value={activeCard.semanticContent.body ?? ""}
-                    onChange={(e) =>
-                      commitCards(
-                        updateCardContent(cards, activeCard.id, {
-                          body: e.target.value,
-                        })
-                      )
-                    }
-                    placeholder="Escreve o texto principal do capítulo ou slide (opcional)..."
-                    className="mt-4 w-full resize-y rounded-lg border border-transparent bg-transparent p-1 text-[15px] leading-relaxed focus:border-neutral-400/40 focus:outline-none"
-                    style={{ color: activeTheme.tokens.colors.text }}
-                  />
+                  <div>
+                    <textarea
+                      rows={activeCard.semanticContent.body ? Math.max(4, Math.min(18, Math.ceil(activeCard.semanticContent.body.length / 85))) : 2}
+                      value={activeCard.semanticContent.body ?? ""}
+                      onChange={(e) =>
+                        commitCards(
+                          updateCardContent(cards, activeCard.id, {
+                            body: e.target.value,
+                          })
+                        )
+                      }
+                      placeholder="Escreve o texto principal do capítulo ou slide (opcional)..."
+                      className="mt-4 w-full resize-y rounded-lg border border-transparent bg-transparent p-1 text-[15px] leading-relaxed focus:border-neutral-400/40 focus:outline-none"
+                      style={{ color: activeTheme.tokens.colors.text }}
+                    />
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+                      <span
+                        className="text-[11px] font-medium"
+                        style={{ color: activeTheme.tokens.colors.mutedText }}
+                      >
+                        {(
+                          (activeCard.semanticContent.body ?? "")
+                            .trim()
+                            .split(/\s+/)
+                            .filter(Boolean).length
+                        ).toLocaleString("pt-PT")}{" "}
+                        / 10 000 palavras
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleExpandChapter()}
+                        disabled={expandingChapter}
+                        className="btn-press inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
+                        style={{
+                          borderColor: "var(--accent-soft-border)",
+                          backgroundColor: "var(--accent-soft)",
+                          color: "var(--accent-soft-fg)",
+                        }}
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        {expandingChapter
+                          ? "A expandir capítulo..."
+                          : "Expandir capítulo com IA (+1 000 palavras)"}
+                      </button>
+                    </div>
+                  </div>
                 ))}
 
               {typeof activeCard.styleOverrides?.imageUrl === "string" && (
