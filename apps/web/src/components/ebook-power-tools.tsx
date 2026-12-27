@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { EbookImageManager } from "@/components/ebook-image-manager";
 import { EbookMockupModal } from "@/components/ebook-mockup-modal";
 import { buildEditorialPdfHtml, buildEpubBlob } from "@/lib/ebook-export";
 
@@ -65,6 +66,7 @@ export function EbookPowerTools({
   onStatus,
 }: EbookPowerToolsProps) {
   const [mockupOpen, setMockupOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<"tools" | "images">("tools");
   const [targetWords, setTargetWords] = useState(2000);
   const [autoExpanding, setAutoExpanding] = useState(false);
   const [autoProgress, setAutoProgress] = useState({ current: 0, total: 0, label: "" });
@@ -305,7 +307,41 @@ export function EbookPowerTools({
             </button>
           </div>
 
+          <div className="flex gap-1 border-b px-5 py-2 text-xs" style={{ borderColor: "var(--border)" }}>
+            <button
+              type="button"
+              onClick={() => setDrawerTab("tools")}
+              className="rounded-lg px-3 py-1.5 font-semibold"
+              style={{
+                backgroundColor: drawerTab === "tools" ? "var(--accent-soft)" : "transparent",
+                color: drawerTab === "tools" ? "var(--accent-soft-fg)" : "var(--fg-muted)",
+              }}
+            >
+              Ferramentas
+            </button>
+            <button
+              type="button"
+              onClick={() => setDrawerTab("images")}
+              className="rounded-lg px-3 py-1.5 font-semibold"
+              style={{
+                backgroundColor: drawerTab === "images" ? "var(--accent-soft)" : "transparent",
+                color: drawerTab === "images" ? "var(--accent-soft-fg)" : "var(--fg-muted)",
+              }}
+            >
+              Imagens ({cards.filter((c) => typeof c.styleOverrides?.imageUrl === "string" && c.styleOverrides.imageUrl).length}/{cards.length})
+            </button>
+          </div>
+
           <div className="flex-1 space-y-5 overflow-y-auto p-5 text-xs">
+            {drawerTab === "images" ? (
+              <EbookImageManager
+                cards={cards}
+                themeSlug={themeSlug}
+                onUpdateCards={onUpdateCards}
+                onStatus={onStatus}
+              />
+            ) : (
+            <>
             {/* 1. PDF Editorial, EPUB & 3D Mockup */}
             <section className="space-y-2">
               <h3 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--fg-muted)" }}>
@@ -533,6 +569,8 @@ export function EbookPowerTools({
                 </div>
               )}
             </section>
+            </>
+            )}
           </div>
         </div>
       </div>

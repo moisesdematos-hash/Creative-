@@ -46,6 +46,15 @@ export function buildEditorialPdfHtml(
       const sub = c.semanticContent.subtitle
         ? `<p class="ch-sub">${esc(c.semanticContent.subtitle)}</p>`
         : "";
+      const imgUrl =
+        typeof c.styleOverrides?.imageUrl === "string" ? c.styleOverrides.imageUrl : "";
+      const imgCaption =
+        typeof c.styleOverrides?.imageCaption === "string"
+          ? c.styleOverrides.imageCaption
+          : "";
+      const imgHtml = imgUrl
+        ? `<figure class="ch-fig"><img src="${esc(imgUrl)}" alt="${chTitle}" />${imgCaption ? `<figcaption>${esc(imgCaption)}</figcaption>` : ""}</figure>`
+        : "";
       const body = c.semanticContent.body
         ? paragraphsToHtml(c.semanticContent.body)
         : "";
@@ -57,6 +66,7 @@ export function buildEditorialPdfHtml(
         <div class="ch-kicker">Capítulo ${String(i + 1).padStart(2, "0")}</div>
         <h2>${chTitle}</h2>
         ${sub}
+        ${imgHtml}
         <div class="ch-body">${body}</div>
         ${bullets}
       </section>`;
@@ -87,6 +97,9 @@ export function buildEditorialPdfHtml(
     .ch-kicker { font-family: system-ui, sans-serif; font-size: 11px; text-transform: uppercase; letter-spacing: 0.16em; color: ${accent}; font-weight: 700; }
     .chapter h2 { font-family: system-ui, sans-serif; font-size: 28px; line-height: 1.2; margin: 8px 0 8px; }
     .ch-sub { font-size: 16px; color: ${muted}; font-style: italic; margin: 0 0 24px; }
+    .ch-fig { margin: 0 0 22px; text-align: center; }
+    .ch-fig img { max-width: 100%; max-height: 290px; object-fit: cover; border-radius: 12px; }
+    .ch-fig figcaption { font-family: system-ui, sans-serif; font-size: 11px; color: ${muted}; margin-top: 6px; }
     .ch-body p { font-size: 14.5px; margin: 0 0 14px; text-align: justify; }
     .ch-bullets { margin-top: 22px; padding: 18px 24px 18px 38px; background: ${surface}; border-left: 4px solid ${accent}; border-radius: 8px; font-family: system-ui, sans-serif; font-size: 13.5px; }
     .ch-bullets li { margin-bottom: 6px; }
