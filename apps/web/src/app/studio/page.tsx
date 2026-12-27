@@ -40,6 +40,7 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CoverBackdrop, MetricsBarChart } from "@/components/card-visuals";
+import { EbookPowerTools } from "@/components/ebook-power-tools";
 import { RichText } from "@/components/rich-text";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
@@ -151,6 +152,7 @@ export default function StudioPage() {
   const [generatingVisual, setGeneratingVisual] = useState(false);
   const [generatingNotes, setGeneratingNotes] = useState(false);
   const [expandingChapter, setExpandingChapter] = useState(false);
+  const [powerToolsOpen, setPowerToolsOpen] = useState(false);
   const [showTeleprompter, setShowTeleprompter] = useState(true);
   const [presentSeconds, setPresentSeconds] = useState(0);
   const hydratedRef = useRef(false);
@@ -952,6 +954,21 @@ export default function StudioPage() {
           >
             <CloudUpload className="h-3.5 w-3.5" />
             {cloudSaving ? "A guardar..." : "Cloud"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPowerToolsOpen(true)}
+            className="btn-press inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold"
+            style={{
+              borderColor: "var(--accent-soft-border)",
+              backgroundColor: "var(--accent-soft)",
+              color: "var(--accent-soft-fg)",
+            }}
+            title="PDF Editorial, EPUB, Mockup 3D, Auto-Expandir, Revisão Editorial, Versões e Funil"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            E-book Pro
           </button>
 
           <button
@@ -1790,6 +1807,23 @@ export default function StudioPage() {
           </div>
         </aside>
       </div>
+
+      <EbookPowerTools
+        open={powerToolsOpen}
+        onClose={() => setPowerToolsOpen(false)}
+        title={title}
+        themeSlug={themeSlug}
+        theme={activeTheme}
+        cards={cards}
+        activeCard={activeCard}
+        onUpdateCards={(next) => commitCards(next)}
+        onLoadProject={(nextTitle, nextCards) => {
+          setTitle(nextTitle);
+          commitCards(nextCards);
+          setSelectedIndex(0);
+        }}
+        onStatus={(msg) => setAgentMessage(msg)}
+      />
     </div>
   );
 }
