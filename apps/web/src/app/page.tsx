@@ -94,6 +94,7 @@ export default function HomePage() {
   const [plan, setPlan] = useState<CreativePlanPreview | null>(null);
   const [selectedThemeSlug, setSelectedThemeSlug] = useState<string>("minimalista");
   const [chapterCount, setChapterCount] = useState<number>(6);
+  const [wordsPerChapter, setWordsPerChapter] = useState<number>(300);
 
   async function handleUrlToEbook(e: React.FormEvent) {
     e.preventDefault();
@@ -110,6 +111,7 @@ export default function HomePage() {
           url: ebookUrl.trim(),
           themeSlug: "editorial",
           chapterCount,
+          wordsPerChapter,
         }),
       });
       const data = await res.json();
@@ -468,6 +470,23 @@ export default function HomePage() {
               {[4, 6, 8, 10, 12].map((n) => (
                 <option key={n} value={n}>
                   {n} capítulos
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Palavras por capítulo"
+              value={wordsPerChapter}
+              onChange={(e) => setWordsPerChapter(Number(e.target.value))}
+              className="shrink-0 rounded-xl border px-2.5 py-2 text-xs font-medium focus:outline-none"
+              style={{
+                borderColor: "var(--border)",
+                backgroundColor: "var(--bg-elevated)",
+                color: "var(--fg)",
+              }}
+            >
+              {[150, 300, 600, 1000, 2000, 5000, 10000].map((w) => (
+                <option key={w} value={w}>
+                  {w.toLocaleString("pt-PT")} palavras/cap.
                 </option>
               ))}
             </select>

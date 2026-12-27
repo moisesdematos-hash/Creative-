@@ -78,7 +78,7 @@ export type ThemeTokens = z.infer<typeof themeTokensSchema>;
 export const semanticContentSchema = z.object({
   title: z.string().max(240).optional(),
   subtitle: z.string().max(400).optional(),
-  body: z.string().max(10000).optional(),
+  body: z.string().max(100000).optional(),
   bullets: z.array(z.string().max(500)).max(20).optional(),
   metrics: z
     .array(
