@@ -3,7 +3,85 @@ import { generateServerSvgArtwork, getServerAi } from "@/lib/server-ai";
 
 export const runtime = "nodejs";
 
+const CLOUDFLARE_FLUX_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 const OPENROUTER_DEFAULT_IMAGE_MODEL = "google/gemini-2.5-flash-image-preview";
+
+async function generateWithCloudflare(
+  promptText: string,
+  mode: string
+): Promise<{ imageUrl: string; source: string; model: string } | null> {
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
+  const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
+  if (!accountId || !apiToken) return null;
+
+  const model = process.env.CLOUDFLARE_IMAGE_MODEL?.trim() || CLOUDFLARE_FLUX_MODEL;
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 25_000);
+  try {
+    const res = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`,
+      {
+        method: "POST",
+        signal: ac.signal,
+        headers: {
+          Authorization: `Bearer ${apiToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ prompt: promptText, num_steps: 4 }),
+      }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { result?: { image?: string } };
+    const b64 = data.result?.image;
+    if (!b64) return null;
+    return {
+      imageUrl: `data:image/jpeg;base64,${b64}`,
+      source: mode === "illustration" ? "cloudflare-illustration" : "cloudflare-photo",
+      model,
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function searchWithUnsplash(
+  query: string
+): Promise<{ imageUrl: string; source: string; credit?: string } | null> {
+  const accessKey = process.env.UNSPLASH_ACCESS_KEY?.trim();
+  if (!accessKey) return null;
+
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 10_000);
+  try {
+    const res = await fetch(
+      `https://api.unsplash.com/search/photos?query=${encodeURIComponent(query)}&per_page=1&orientation=landscape`,
+      {
+        signal: ac.signal,
+        headers: { Authorization: `Client-ID ${accessKey}` },
+      }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      results?: Array<{
+        urls?: { regular?: string };
+        user?: { name?: string };
+      }>;
+    };
+    const item = data.results?.[0];
+    if (!item?.urls?.regular) return null;
+    return {
+      imageUrl: item.urls.regular,
+      source: "unsplash-stock",
+      credit: item.user?.name,
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 async function generateWithOpenRouter(
   promptText: string,
@@ -84,26 +162,41 @@ export async function POST(req: Request) {
     const topic = String(body.topic ?? "CREATIVE").slice(0, 160);
     const themeSlug = String(body.themeSlug ?? "minimalista");
     const mode = body.mode ?? "photo";
+    const subject = body.customPrompt?.trim() || topic;
 
     if (mode === "svg") {
       return NextResponse.json({
-        imageUrl: generateServerSvgArtwork(body.customPrompt?.trim() || topic, themeSlug),
+        imageUrl: generateServerSvgArtwork(subject, themeSlug),
         source: "svg-local",
       });
     }
 
     const promptText =
       mode === "illustration"
-        ? `Clean modern editorial vector illustration about ${body.customPrompt?.trim() || topic}, no text, no watermark`
-        : `High-resolution editorial photography representing ${body.customPrompt?.trim() || topic}, natural lighting, no text, no watermark`;
+        ? `Clean modern editorial vector illustration about ${subject}, no text, no watermark`
+        : `High-resolution editorial photography representing ${subject}, natural lighting, no text, no watermark`;
 
-    // 1. Primary: OpenRouter Image (when dedicated OPENROUTER_API_KEY is configured)
+    // 1. Free AI: Cloudflare Workers AI (FLUX.1 schnell — ~150+ free images/day)
+    const cfResult = await generateWithCloudflare(promptText, mode);
+    if (cfResult) {
+      return NextResponse.json(cfResult);
+    }
+
+    // 2. Free stock photo: Unsplash (when UNSPLASH_ACCESS_KEY is configured)
+    if (mode === "photo") {
+      const stockResult = await searchWithUnsplash(subject);
+      if (stockResult) {
+        return NextResponse.json(stockResult);
+      }
+    }
+
+    // 3. Optional paid fallback: OpenRouter Image
     const orResult = await generateWithOpenRouter(promptText, mode);
     if (orResult) {
       return NextResponse.json(orResult);
     }
 
-    // 2. Free fallback: Pollinations
+    // 4. Free fallback: Pollinations
     const externalUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptText)}?width=1024&height=576&nologo=true`;
 
     const ac = new AbortController();
@@ -121,9 +214,9 @@ export async function POST(req: Request) {
         source: mode === "illustration" ? "ai-illustration" : "ai-photo",
       });
     } catch {
-      // 3. Always-on fallback: local contextual SVG
+      // 5. Always-on fallback: local contextual SVG
       return NextResponse.json({
-        imageUrl: generateServerSvgArtwork(body.customPrompt?.trim() || topic, themeSlug),
+        imageUrl: generateServerSvgArtwork(subject, themeSlug),
         source: "svg-fallback",
       });
     } finally {
