@@ -1209,6 +1209,67 @@ export default function StudioPage() {
               <Eye className="h-3.5 w-3.5" />
               {previewRichText ? "Editar" : "Pré-visualizar"}
             </button>
+            <span className="mx-1 hidden h-4 w-px sm:inline-block" style={{ backgroundColor: "var(--border)" }} />
+            <div className="hidden items-center gap-1 sm:flex">
+              {(
+                [
+                  ["hero-centered", "Capa"],
+                  ["split-image-right", "Split"],
+                  ["two-column-compare", "2 Col."],
+                  ["horizontal-timeline", "Timeline"],
+                  ["synthesis-cards", "Grelha"],
+                  ["editorial-stack", "Editorial"],
+                ] as const
+              ).map(([lid, label]) => (
+                <button
+                  key={lid}
+                  type="button"
+                  onClick={() =>
+                    commitCards(switchCardLayout(cards, activeCard.id, lid))
+                  }
+                  className="rounded-lg px-2 py-1 text-[11px] font-medium transition hover:opacity-80"
+                  style={{
+                    backgroundColor:
+                      activeCard.layoutId === lid
+                        ? "var(--accent-soft)"
+                        : "transparent",
+                    color:
+                      activeCard.layoutId === lid
+                        ? "var(--accent-soft-fg)"
+                        : "var(--fg-muted)",
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  const cycle = [
+                    "split-image-right",
+                    "two-column-compare",
+                    "horizontal-timeline",
+                    "synthesis-cards",
+                    "editorial-stack",
+                  ];
+                  const next = cards.map((c, idx) =>
+                    idx === 0 || c.cardType === "cover"
+                      ? { ...c, layoutId: "hero-centered" }
+                      : { ...c, layoutId: cycle[(idx - 1) % cycle.length]! }
+                  );
+                  commitCards(next);
+                  setAgentMessage("Layouts alternados automaticamente em todo o projeto!");
+                }}
+                className="ml-1 inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold"
+                style={{
+                  borderColor: "var(--accent-soft-border)",
+                  color: "var(--accent-soft-fg)",
+                }}
+                title="Alternar layouts automaticamente em todos os cartões"
+              >
+                <Sparkles className="h-3 w-3" /> Variar
+              </button>
+            </div>
           </div>
 
           <div
@@ -1339,12 +1400,28 @@ export default function StudioPage() {
                 ))}
 
               {typeof activeCard.styleOverrides?.imageUrl === "string" && (
-                <div className="mt-4 overflow-hidden rounded-xl border border-neutral-500/20">
+                <div className="mt-4 overflow-hidden rounded-2xl border border-neutral-500/20 shadow-sm">
                   <img
                     src={activeCard.styleOverrides.imageUrl}
                     alt={activeCard.semanticContent.title ?? "Imagem do cartão"}
-                    className="max-h-56 w-full object-cover"
+                    className={`w-full object-cover ${
+                      activeCard.layoutId === "split-image-right"
+                        ? "max-h-72"
+                        : "max-h-60"
+                    }`}
                   />
+                  {typeof activeCard.styleOverrides?.imageCaption === "string" &&
+                    activeCard.styleOverrides.imageCaption && (
+                      <p
+                        className="px-3 py-1.5 text-center text-[11px]"
+                        style={{
+                          backgroundColor: activeTheme.tokens.colors.surface,
+                          color: activeTheme.tokens.colors.mutedText,
+                        }}
+                      >
+                        {activeCard.styleOverrides.imageCaption}
+                      </p>
+                    )}
                 </div>
               )}
 
@@ -1388,7 +1465,8 @@ export default function StudioPage() {
 
               <div
                 className={`mt-5 grid gap-3 ${
-                  activeCard.layoutId === "two-column-compare"
+                  activeCard.layoutId === "two-column-compare" ||
+                  activeCard.layoutId === "split-image-right"
                     ? "sm:grid-cols-2"
                     : activeCard.layoutId === "synthesis-cards" ||
                         activeCard.layoutId === "horizontal-timeline"
@@ -1399,16 +1477,26 @@ export default function StudioPage() {
                 {(activeCard.semanticContent.bullets ?? []).map((bullet, idx) => (
                   <div
                     key={idx}
-                    className="flex flex-col gap-1 rounded-lg p-3"
+                    className="flex flex-col gap-1.5 rounded-xl border border-neutral-500/15 p-3.5 shadow-sm transition hover:shadow-md"
                     style={{
                       backgroundColor: activeTheme.tokens.colors.surface,
-                      borderLeft: `3px solid ${activeTheme.tokens.colors.accent}`,
+                      borderTop:
+                        activeCard.layoutId === "synthesis-cards" ||
+                        activeCard.layoutId === "horizontal-timeline"
+                          ? `3px solid ${activeTheme.tokens.colors.accent}`
+                          : undefined,
+                      borderLeft:
+                        activeCard.layoutId !== "synthesis-cards" &&
+                        activeCard.layoutId !== "horizontal-timeline"
+                          ? `3px solid ${activeTheme.tokens.colors.accent}`
+                          : undefined,
                     }}
                   >
-                    {activeCard.layoutId === "horizontal-timeline" && (
+                    {(activeCard.layoutId === "horizontal-timeline" ||
+                      activeCard.layoutId === "synthesis-cards") && (
                       <span
-                        className="font-mono text-[11px] font-bold"
-                        style={{ color: activeTheme.tokens.colors.accent }}
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-full font-mono text-[11px] font-bold text-white"
+                        style={{ backgroundColor: activeTheme.tokens.colors.accent }}
                       >
                         {String(idx + 1).padStart(2, "0")}
                       </span>

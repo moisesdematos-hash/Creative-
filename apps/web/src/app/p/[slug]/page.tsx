@@ -162,6 +162,15 @@ export default function PublicDeckPage() {
         {pub.cards.map((card, i) => {
           const isCover = card.layoutId === "hero-centered" || card.cardType === "cover";
           const isTimeline = card.layoutId === "horizontal-timeline";
+          const isGrid = card.layoutId === "synthesis-cards";
+          const isSplit =
+            !isCover &&
+            card.layoutId === "split-image-right" &&
+            typeof card.styleOverrides?.imageUrl === "string";
+          const imgCaption =
+            typeof card.styleOverrides?.imageCaption === "string"
+              ? card.styleOverrides.imageCaption
+              : "";
           return (
             <section
               key={card.id}
@@ -180,38 +189,74 @@ export default function PublicDeckPage() {
                 {i + 1} / {pub.cards.length}
               </span>
 
-              <h2
-                className={`relative text-3xl font-bold tracking-tight sm:text-4xl ${isCover ? "text-center" : ""}`}
-              >
-                {card.semanticContent.title}
-              </h2>
+              <div className={isSplit ? "relative grid items-center gap-8 md:grid-cols-2" : "relative"}>
+                <div>
+                  <h2
+                    className={`text-3xl font-bold tracking-tight sm:text-4xl ${isCover ? "text-center" : ""}`}
+                  >
+                    {card.semanticContent.title}
+                  </h2>
 
-              {card.semanticContent.subtitle && (
-                <p
-                  className={`relative mt-3 text-lg ${isCover ? "mx-auto max-w-2xl text-center" : ""}`}
-                  style={{ color: theme.tokens.colors.mutedText }}
-                >
-                  {card.semanticContent.subtitle}
-                </p>
-              )}
+                  {card.semanticContent.subtitle && (
+                    <p
+                      className={`mt-3 text-lg ${isCover ? "mx-auto max-w-2xl text-center" : ""}`}
+                      style={{ color: theme.tokens.colors.mutedText }}
+                    >
+                      {card.semanticContent.subtitle}
+                    </p>
+                  )}
 
-              {card.semanticContent.body && (
-                <p
-                  className="relative mt-5 whitespace-pre-wrap text-base leading-relaxed"
-                  style={{ color: theme.tokens.colors.text }}
-                >
-                  {card.semanticContent.body}
-                </p>
-              )}
+                  {card.semanticContent.body && (
+                    <p
+                      className="mt-5 whitespace-pre-wrap text-base leading-relaxed"
+                      style={{ color: theme.tokens.colors.text }}
+                    >
+                      {card.semanticContent.body}
+                    </p>
+                  )}
+                </div>
 
-              {typeof card.styleOverrides?.imageUrl === "string" && (
-                <div className="relative mt-6 overflow-hidden rounded-2xl">
+                {isSplit && (
+                  <figure className="overflow-hidden rounded-2xl border border-neutral-500/15 shadow-md">
+                    <img
+                      src={card.styleOverrides!.imageUrl as string}
+                      alt={card.semanticContent.title ?? ""}
+                      className="h-full max-h-80 w-full object-cover"
+                    />
+                    {imgCaption && (
+                      <figcaption
+                        className="px-3 py-2 text-center text-xs"
+                        style={{
+                          backgroundColor: theme.tokens.colors.surface,
+                          color: theme.tokens.colors.mutedText,
+                        }}
+                      >
+                        {imgCaption}
+                      </figcaption>
+                    )}
+                  </figure>
+                )}
+              </div>
+
+              {!isSplit && typeof card.styleOverrides?.imageUrl === "string" && (
+                <figure className="relative mt-6 overflow-hidden rounded-2xl border border-neutral-500/15 shadow-sm">
                   <img
                     src={card.styleOverrides.imageUrl}
                     alt={card.semanticContent.title ?? ""}
                     className="max-h-80 w-full object-cover"
                   />
-                </div>
+                  {imgCaption && (
+                    <figcaption
+                      className="px-3 py-2 text-center text-xs"
+                      style={{
+                        backgroundColor: theme.tokens.colors.surface,
+                        color: theme.tokens.colors.mutedText,
+                      }}
+                    >
+                      {imgCaption}
+                    </figcaption>
+                  )}
+                </figure>
               )}
 
               {card.semanticContent.metrics && card.semanticContent.metrics.length > 0 && (
@@ -245,9 +290,9 @@ export default function PublicDeckPage() {
               {card.semanticContent.bullets && card.semanticContent.bullets.length > 0 && (
                 <ul
                   className={`relative mt-8 grid gap-4 ${
-                    card.layoutId === "two-column-compare"
+                    card.layoutId === "two-column-compare" || card.layoutId === "split-image-right"
                       ? "sm:grid-cols-2"
-                      : isTimeline || card.layoutId === "synthesis-cards"
+                      : isTimeline || isGrid
                         ? "sm:grid-cols-3"
                         : "grid-cols-1"
                   }`}
@@ -255,16 +300,17 @@ export default function PublicDeckPage() {
                   {card.semanticContent.bullets.map((b, bi) => (
                     <li
                       key={bi}
-                      className="rounded-2xl p-5 text-base leading-relaxed"
+                      className="rounded-2xl border border-neutral-500/15 p-5 text-base leading-relaxed shadow-sm"
                       style={{
                         backgroundColor: theme.tokens.colors.surface,
-                        borderLeft: `4px solid ${theme.tokens.colors.accent}`,
+                        borderTop: isTimeline || isGrid ? `3px solid ${theme.tokens.colors.accent}` : undefined,
+                        borderLeft: !isTimeline && !isGrid ? `4px solid ${theme.tokens.colors.accent}` : undefined,
                       }}
                     >
-                      {isTimeline && (
+                      {(isTimeline || isGrid) && (
                         <span
-                          className="mb-1.5 block font-mono text-xs font-bold"
-                          style={{ color: theme.tokens.colors.accent }}
+                          className="mb-2 inline-flex h-6 w-6 items-center justify-center rounded-full font-mono text-[11px] font-bold text-white"
+                          style={{ backgroundColor: theme.tokens.colors.accent }}
                         >
                           {String(bi + 1).padStart(2, "0")}
                         </span>
