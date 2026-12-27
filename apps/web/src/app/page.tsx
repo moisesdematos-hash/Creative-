@@ -93,6 +93,7 @@ export default function HomePage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [plan, setPlan] = useState<CreativePlanPreview | null>(null);
   const [selectedThemeSlug, setSelectedThemeSlug] = useState<string>("minimalista");
+  const [chapterCount, setChapterCount] = useState<number>(6);
 
   async function handleUrlToEbook(e: React.FormEvent) {
     e.preventDefault();
@@ -108,6 +109,7 @@ export default function HomePage() {
         body: JSON.stringify({
           url: ebookUrl.trim(),
           themeSlug: "editorial",
+          chapterCount,
         }),
       });
       const data = await res.json();
@@ -452,6 +454,23 @@ export default function HomePage() {
                 style={{ color: "var(--fg)" }}
               />
             </div>
+            <select
+              aria-label="Número de capítulos"
+              value={chapterCount}
+              onChange={(e) => setChapterCount(Number(e.target.value))}
+              className="shrink-0 rounded-xl border px-2.5 py-2 text-xs font-medium focus:outline-none"
+              style={{
+                borderColor: "var(--border)",
+                backgroundColor: "var(--bg-elevated)",
+                color: "var(--fg)",
+              }}
+            >
+              {[4, 6, 8, 10, 12].map((n) => (
+                <option key={n} value={n}>
+                  {n} capítulos
+                </option>
+              ))}
+            </select>
             <button
               type="submit"
               disabled={creatingEbook || !ebookUrl.trim()}
